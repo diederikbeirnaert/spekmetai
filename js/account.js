@@ -1,10 +1,10 @@
 // Accountpagina: wie ben ik, snelkoppelingen, wachtwoord wijzigen, uitloggen.
-import { $, ART, esc, shell, toast, setSessionHint, av, setAvatars } from './common.js?v=w1';
-import { cachedMeta, hasFeature } from './weekend.js?v=w1';
+import { $, ART, esc, shell, toast, setSessionHint, av, setAvatars } from './common.js?v=w2';
+import { cachedMeta, hasFeature } from './weekend.js?v=w2';
 import {
   configured, db, wref, ref, set, useAuth, currentUser, notConfiguredHtml, signOut, updatePassword,
   EmailAuthProvider, reauthenticateWithCredential, whoAmI, watchAvatars,
-} from './fb.js?v=w1';
+} from './fb.js?v=w2';
 
 shell('account');
 const app = $('#app');

@@ -1,11 +1,11 @@
 // Hitster op het grote scherm: lobby, om de beurt een fragment afspelen, onthullen, winnaar.
 // Welk liedje er komt, staat alleen in hitster/runs/{code} (onleesbaar voor spelers).
-import { $, $$, ART, esc, shell, toast, confetti, av, setAvatars } from './common.js?v=w1';
+import { $, $$, ART, esc, shell, toast, confetti, av, setAvatars } from './common.js?v=w2';
 import {
   configured, db, wref, ref, get, set, update, remove, onValue, serverTimestamp, useAuth, currentUser, isStaff, notConfiguredHtml, noWeekendHtml, watchAvatars, resolveCode, claimCode, weekendId,
-} from './fb.js?v=w1';
-import { resolveSong, isCorrect, sortCards, shuffle, cardHtml, timelineHtml, DEFAULT_TARGET } from './hitster.js?v=w1';
-import { placementPoints } from './scoreboard.js?v=w1';
+} from './fb.js?v=w2';
+import { resolveSong, isCorrect, sortCards, shuffle, cardHtml, timelineHtml, DEFAULT_TARGET } from './hitster.js?v=w2';
+import { placementPoints } from './scoreboard.js?v=w2';
 
 shell('host');
 const app = $('#app');

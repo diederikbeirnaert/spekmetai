@@ -1,10 +1,10 @@
 // Weekendplaylist: liedjes zoeken en toevoegen (max 15), spekjes geven, laten aanbranden (max 5),
 // en een live ranking: hoe meer spekjes, hoe hoger in de lijst.
-import { $, $$, ART, esc, shell, toast, av, setAvatars, setSessionHint, featureOff, featureOffHtml } from './common.js?v=w1';
+import { $, $$, ART, esc, shell, toast, av, setAvatars, setSessionHint, featureOff, featureOffHtml } from './common.js?v=w2';
 import {
   configured, db, wref, ref, get, set, update, onValue, serverTimestamp, useAuth, currentUser, notConfiguredHtml, noWeekendHtml, watchAvatars, isAdmin, whoAmI, weekendId,
-} from './fb.js?v=w1';
-import { MAX_SONGS, MAX_DOWNS, SONG_SLOTS, DOWN_SLOTS, searchSongs, rankSongs, djRanking } from './songs.js?v=w1';
+} from './fb.js?v=w2';
+import { MAX_SONGS, MAX_DOWNS, SONG_SLOTS, DOWN_SLOTS, searchSongs, rankSongs, djRanking } from './songs.js?v=w2';
 
 shell('playlist');
 const app = $('#app');

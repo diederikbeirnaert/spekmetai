@@ -1,7 +1,7 @@
 // Eén loginpagina voor iedereen: weekendgangers en weekendverantwoordelijken (gebruikersnaam), de hoofdadmin (e-mail).
 // Weekendgangers hebben een account per weekend, dus ze kiezen eerst hun weekend.
-import { $, ART, esc, shell, toast, setSessionHint } from './common.js?v=w1';
-import { configured, useAuth, currentUser, notConfiguredHtml, signOut, whoAmI, signInFlexible, restGet, weekendId, setWeekend } from './fb.js?v=w1';
+import { $, ART, esc, shell, toast, setSessionHint } from './common.js?v=w2';
+import { configured, useAuth, currentUser, notConfiguredHtml, signOut, whoAmI, signInFlexible, restGet, weekendId, setWeekend } from './fb.js?v=w2';
 
 shell('login');
 const app = $('#app');

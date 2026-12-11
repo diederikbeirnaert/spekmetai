@@ -1,5 +1,5 @@
-import { $, ART, shell, esc, md, fmtDate, featureOff, featureOffHtml } from './common.js?v=w1';
-import { fetchLetters, fetchLetterImages } from './letters.js?v=w1';
+import { $, ART, shell, esc, md, fmtDate, featureOff, featureOffHtml } from './common.js?v=w2';
+import { fetchLetters, fetchLetterImages } from './letters.js?v=w2';
 
 shell('brief');
 const id = new URLSearchParams(location.search).get('id');

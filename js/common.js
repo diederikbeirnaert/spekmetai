@@ -1,7 +1,7 @@
 // Gedeelde stukjes: SVG-illustraties, header/footer, helpers.
-import { avatar as drawAvatar } from './avatarkit.js?v=w1';
-import { weekendId, cachedMeta, cacheMeta, hasFeature } from './weekend.js?v=w1';
-import { firebaseConfig } from './firebase-config.js?v=w1';
+import { avatar as drawAvatar } from './avatarkit.js?v=w2';
+import { weekendId, cachedMeta, cacheMeta, hasFeature } from './weekend.js?v=w2';
+import { firebaseConfig } from './firebase-config.js?v=w2';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

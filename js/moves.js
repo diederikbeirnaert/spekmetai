@@ -1,6 +1,6 @@
 // Signature moves: tik op een poppetje op het scorebord en het speelt een korte scène op een podium.
 // Rekwisieten worden in dezelfde coördinaten als het poppetje getekend (avatars/full/*.svg, 320 breed).
-import { esc } from './common.js?v=w1';
+import { esc } from './common.js?v=w2';
 
 const INK = '#3A2618';
 const S = (w = 4) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;

@@ -1,8 +1,8 @@
 // Avatarbouwer: zelf je poppetje samenstellen (hoofd, kapsel, ogen, mond, beharing, kleren, lengte…)
 // en een signature move kiezen. Bewaart { bg, cfg, move } — cfg gaat rechtstreeks naar js/avatarkit.js.
-import { $, $$, esc, AVATAR_BGS, avatarPreview } from './common.js?v=w1';
-import { figure } from './avatarkit.js?v=w1';
-import { MOVES, playMove } from './moves.js?v=w1';
+import { $, $$, esc, AVATAR_BGS, avatarPreview } from './common.js?v=w2';
+import { figure } from './avatarkit.js?v=w2';
+import { MOVES, playMove } from './moves.js?v=w2';
 
 const SKIN = ['#FBE2CF', '#F7D6BE', '#F6CFB2', '#F1C6A6', '#E8B48E', '#D39A6E', '#B57A50', '#8D5A38', '#6B4128'];
 const HAIR = ['#2A1C14', '#4A2E1E', '#5E3A22', '#7B5033', '#94401F', '#C0602F', '#B8956A', '#C9A26B', '#E8D29A', '#8C8C8C', '#E6E6E6', '#3B5BA5', '#D9467A', '#7A4BC2'];

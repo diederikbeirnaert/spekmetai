@@ -1,7 +1,7 @@
 // Geheime opdrachten met concepten: wat je typt is eerst een concept (missionDrafts/{uid}, onzichtbaar
 // voor de weekendganger). Pas bij "Delen" komt het in missions/{uid}, en dus in het portaal.
-import { $, $$, esc, toast } from './common.js?v=w1';
-import { db, wref, ref, get, set, update } from './fb.js?v=w1';
+import { $, $$, esc, toast } from './common.js?v=w2';
+import { db, wref, ref, get, set, update } from './fb.js?v=w2';
 
 const fmtTime = (t) => new Date(t).toLocaleString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const shared = (missions, id) => missions[id]?.text || '';

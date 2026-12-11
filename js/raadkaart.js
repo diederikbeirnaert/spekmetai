@@ -1,18 +1,19 @@
 // Raadkaart: weekendgangers prikken 1× per dag waar het weekend plaatsvindt.
 // Het temperatuur-ei toont hoe warm je zit (van bevroren blauw tot gloeiend rood).
 // Bij de onthulling staan alle avatars op de kaart met hun afstand, zoals bij GeoGuessr.
-import { $, ART, esc, shell, toast, confetti, av, setAvatars, setSessionHint, featureOff, featureOffHtml } from './common.js?v=w1';
+import { $, ART, esc, shell, toast, confetti, av, setAvatars, setSessionHint, featureOff, featureOffHtml } from './common.js?v=w2';
 import {
   configured, db, wref, ref, get, update, onValue, serverTimestamp, useAuth, currentUser, serverNow, notConfiguredHtml, noWeekendHtml, watchAvatars, isAdmin, whoAmI, weekendId,
-} from './fb.js?v=w1';
+} from './fb.js?v=w2';
 import {
   makeMap, eggPin, avatarPin, goalPin, tempEgg, tColor, tempFor, tempKey, tProgress, fmtKm, dayIndex, dayLabel, TEMPS_HOT_FIRST, STEPS,
-} from './mapkit.js?v=w1';
+} from './mapkit.js?v=w2';
 
 shell('raadkaart');
 const app = $('#app');
 let user, member, admin = false, map, L;
 let config = {}, reveal = null, last = null, guesses = {};
+let rkOrder = null; // volgorde na het afsluiten (scoreboard/raadkaart)
 let draft = null, draftMarker = null, guessLayer = null, busy = false;
 
 init();
@@ -45,13 +46,14 @@ async function init() {
 
   onValue(wref('raadkaart/config'), (s) => { config = s.val() || {}; renderStatus(); });
   onValue(wref('raadkaart/reveal'), (s) => { reveal = s.val(); reveal ? renderReveal() : renderStatus(); });
+  onValue(wref('scoreboard/raadkaart'), (s) => { rkOrder = s.val(); renderStatus(); }, () => {});
   onValue(wref(`raadkaart/last/${user.uid}`), (s) => { last = s.val(); if (!busy) renderStatus(); });
   onValue(wref(`raadkaart/guesses/${user.uid}`), (s) => { guesses = s.val() || {}; if (!busy) renderGuesses(); });
   setInterval(() => { if (!reveal) renderCountdown(); }, 1000);
 }
 
 const today = () => dayIndex(serverNow());
-const canGuess = () => config.open === true && !reveal && (admin ? config.test === true : config.test === true || !last || last.day < today());
+const canGuess = () => config.open === true && !config.done && !reveal && (admin ? config.test === true : config.test === true || !last || last.day < today());
 const testBanner = () => (config.test ? '<div class="rk-test">🧪 Testmodus: onbeperkt raden. Deze gokken worden als test gemarkeerd.</div>' : '');
 const myList = () => Object.values(guesses).sort((a, b) => a.day - b.day || (a.at || 0) - (b.at || 0));
 
@@ -72,7 +74,7 @@ function renderShell() {
 
 function onMapClick(e) {
   if (reveal || busy) return;
-  if (!canGuess()) return toast(config.open ? 'Morgen mag je opnieuw raden 🥚' : 'De raadkaart is nog dicht', 'bad');
+  if (!canGuess()) return toast(config.done ? 'De raadkaart is afgelopen 🏁' : config.open ? 'Morgen mag je opnieuw raden 🥚' : 'De raadkaart is nog dicht', 'bad');
   draft = { lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.lng.toFixed(5) };
   draftMarker?.remove();
   draftMarker = L.marker([draft.lat, draft.lng], { icon: eggPin(L, '#FFFFFF', 'Mijn gok?') }).addTo(map);
@@ -84,6 +86,20 @@ function renderStatus() {
   if (!el || reveal) return;
   const mine = myList();
   const latest = mine.at(-1);
+  // Afgesloten door de admin: niemand kan nog raden. Iedereen ziet de volgorde (zonder afstanden),
+  // maar de locatie blijft geheim tot de onthulling.
+  if (config.done) {
+    // Terugval: een afsluiting van vóór scoreboard/raadkaart bewaarde de volgorde nog in config.done.
+    const ranking = rkOrder?.ranking || config.done.ranking || [];
+    el.innerHTML = `${config.done.test ? '<div class="rk-test">🧪 Testvolgorde</div>' : ''}
+      ${latest ? tempEgg(latest.t, 'rk-egg') : `<div class="float" style="width:110px;margin:auto">${ART.egg()}</div>`}
+      <h3>🏁 De raadkaart is afgelopen!</h3>
+      <p class="muted">Wie zat het dichtst? Waar we bakken, blijft nog even geheim tot de grote onthulling. 🤫</p>
+      <ol class="rk-rank" style="text-align:left">${ranking.map((r, i) => `
+        <li class="${r.uid === user.uid ? 'me' : ''}"><span class="rk-pos">${i === 0 ? '🏆' : i + 1}</span>${av({ member: true }, r.uid)}<b>${esc(r.name)}</b></li>`).join('')
+        || '<li class="muted">De volgorde komt er zo aan…</li>'}</ol>`;
+    return;
+  }
   if (admin && !config.test) {
     el.innerHTML = `<div class="wobble" style="width:110px;margin:auto">${ART.egg()}</div><h3>Admin-weergave</h3>
       <p class="muted">Zet de 🧪 testmodus aan in de admin om zelf te testen.</p>`;

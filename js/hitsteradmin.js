@@ -1,10 +1,10 @@
 // Admin-tabblad Hitster: decks beheren (standaarddecks, deck uit de weekendplaylist, eigen liedjes, jaartallen
 // nakijken) en een spel starten op het grote scherm.
-import { $, $$, esc, toast, uid } from './common.js?v=w1';
-import { db, wref, ref, get, set, remove, update } from './fb.js?v=w1';
-import { STANDARD_DECKS } from './hitsterdecks.js?v=w1';
-import { deckFromPlaylist } from './hitster.js?v=w1';
-import { searchSongs } from './songs.js?v=w1';
+import { $, $$, esc, toast, uid } from './common.js?v=w2';
+import { db, wref, ref, get, set, remove, update } from './fb.js?v=w2';
+import { STANDARD_DECKS } from './hitsterdecks.js?v=w2';
+import { deckFromPlaylist } from './hitster.js?v=w2';
+import { searchSongs } from './songs.js?v=w2';
 
 export async function mountHitsterAdmin(el, { light = false } = {}) {
   const decks = (await get(wref('hitster/decks')).catch(() => null))?.val() || {};

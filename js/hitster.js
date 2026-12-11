@@ -1,5 +1,5 @@
 // Hitster: gedeelde logica (zonder Firebase) voor host, gsm en admin.
-import { esc } from './common.js?v=w1';
+import { esc } from './common.js?v=w2';
 
 export const DEFAULT_TARGET = 10;
 

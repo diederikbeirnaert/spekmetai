@@ -1,13 +1,13 @@
 // Host-scherm: maakt een spel aan, stuurt de vragen en rekent de punten uit.
 // Een Twister-quiz voegt daar aan toe: spinner per vraag, matspelers, jury, FREEZE + SpekVAR, gokjes en rotatie.
-import { $, $$, ART, esc, shell, toast, confetti, mediaHtml, normalize, whistle, av, setAvatars } from './common.js?v=w1';
+import { $, $$, ART, esc, shell, toast, confetti, mediaHtml, normalize, whistle, av, setAvatars } from './common.js?v=w2';
 import {
   configured, db, wref, ref, get, set, update, remove, onValue, serverTimestamp, query, orderByChild, endAt,
   useAuth, currentUser, isStaff, serverNow, notConfiguredHtml, noWeekendHtml, watchAvatars, resolveCode, claimCode, weekendId,
-} from './fb.js?v=w1';
-import { LIMBS, COLORS, boardSvg, makeSpinner } from './twister.js?v=w1';
-import { placementPoints } from './scoreboard.js?v=w1';
-import { mountJuryPanel } from './jurypanel.js?v=w1';
+} from './fb.js?v=w2';
+import { LIMBS, COLORS, boardSvg, makeSpinner } from './twister.js?v=w2';
+import { placementPoints } from './scoreboard.js?v=w2';
+import { mountJuryPanel } from './jurypanel.js?v=w2';
 
 shell('host');
 const app = $('#app');
@@ -126,7 +126,11 @@ const resolveSrc = (m) => (m?.src?.startsWith('db:') ? mediaCache[m.src.slice(3)
 
 async function start() {
   watchAvatars(setAvatars);
-  if (quiz.mapBonus) bonusUid = (await get(wref('raadkaart/reveal/winner')).catch(() => null))?.val() || null;
+  if (quiz.mapBonus) {
+    // De winnaar van de onthulling, of (al vóór de onthulling) de eerste in de volgorde bij het afsluiten.
+    const [winner, done] = await Promise.all(['raadkaart/reveal/winner', 'raadkaart/config/done'].map(async (p) => (await get(wref(p)).catch(() => null))?.val()));
+    bonusUid = winner || (done && !done.test ? done.winner : null) || null;
+  }
   await preloadMedia();
   onValue(g('players'), (s) => { players = s.val() || {}; onPlayers(); });
   if (isTw()) {

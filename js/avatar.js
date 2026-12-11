@@ -1,8 +1,8 @@
 // Mijn poppetje: je eigen avatar en signature move aanpassen.
 // Een admin van het weekend kan met ?uid= ook het poppetje van iemand anders aanpassen.
-import { $, esc, shell, toast, confetti, setSessionHint } from './common.js?v=w1';
-import { configured, notConfiguredHtml, noWeekendHtml, useAuth, currentUser, whoAmI, wref, get, set, weekendId, isAdmin } from './fb.js?v=w1';
-import { mountBuilder } from './avatarbuilder.js?v=w1';
+import { $, esc, shell, toast, confetti, setSessionHint } from './common.js?v=w2';
+import { configured, notConfiguredHtml, noWeekendHtml, useAuth, currentUser, whoAmI, wref, get, set, weekendId, isAdmin } from './fb.js?v=w2';
+import { mountBuilder } from './avatarbuilder.js?v=w2';
 
 shell('portaal');
 const app = $('#app');

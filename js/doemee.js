@@ -1,11 +1,11 @@
 // Meedoen via de uitnodigingslink: account maken in het weekend en meteen je eigen poppetje bouwen.
 // Link: doemee.html?w=weekend&c=uitnodigingscode (of korter: spekmetai.tech/weekend?doemee=code)
-import { $, ART, esc, shell, toast, confetti, setSessionHint } from './common.js?v=w1';
-import { cacheMeta } from './weekend.js?v=w1';
+import { $, ART, esc, shell, toast, confetti, setSessionHint } from './common.js?v=w2';
+import { cacheMeta } from './weekend.js?v=w2';
 import {
   configured, notConfiguredHtml, useAuth, currentUser, joinWeekend, whoAmI, cleanUsername, wref, set, loadMeta, weekendId, setWeekend,
-} from './fb.js?v=w1';
-import { mountBuilder } from './avatarbuilder.js?v=w1';
+} from './fb.js?v=w2';
+import { mountBuilder } from './avatarbuilder.js?v=w2';
 
 const params = new URLSearchParams(location.search);
 const invite = (params.get('c') || '').trim();

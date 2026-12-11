@@ -1,9 +1,9 @@
 // Portaal voor weekendgangers: inloggen en de geheime opdracht onthullen door het ei te flippen.
-import { $, ART, esc, shell, confetti, setSessionHint, av, setAvatars, avatarOf } from './common.js?v=w1';
-import { cachedMeta, hasFeature } from './weekend.js?v=w1';
+import { $, ART, esc, shell, confetti, setSessionHint, av, setAvatars, avatarOf } from './common.js?v=w2';
+import { cachedMeta, hasFeature } from './weekend.js?v=w2';
 import {
   configured, db, wref, ref, get, set, serverTimestamp, useAuth, currentUser, notConfiguredHtml, signOut, watchAvatars, weekendId, whoAmI,
-} from './fb.js?v=w1';
+} from './fb.js?v=w2';
 
 shell('portaal');
 const app = $('#app');

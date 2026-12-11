@@ -1,7 +1,7 @@
 // Firebase-setup (Realtime Database + Auth), geladen via de officiële CDN.
 // Alles van een weekend staat onder weekends/{id}/… — gebruik wref('pad') in plaats van ref(db, 'pad').
-import { firebaseConfig } from './firebase-config.js?v=w1';
-import { weekendId, setWeekend } from './weekend.js?v=w1';
+import { firebaseConfig } from './firebase-config.js?v=w2';
+import { weekendId, setWeekend } from './weekend.js?v=w2';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import {
   initializeAuth, browserSessionPersistence, browserLocalPersistence, indexedDBLocalPersistence,

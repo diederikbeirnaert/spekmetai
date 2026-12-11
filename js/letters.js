@@ -1,7 +1,7 @@
 // Weekendbrieven publiek ophalen via de REST-API: geen SDK nodig, dus supersnel.
 // De geüploade foto's staan apart onder letters/_media/{briefId}, zodat de lijst met brieven licht blijft.
-import { firebaseConfig } from './firebase-config.js?v=w1';
-import { weekendId } from './weekend.js?v=w1';
+import { firebaseConfig } from './firebase-config.js?v=w2';
+import { weekendId } from './weekend.js?v=w2';
 
 const base = () => `${firebaseConfig.databaseURL}/weekends/${weekendId()}/letters`;
 const ready = () => !String(firebaseConfig.apiKey).startsWith('VUL');

@@ -2,9 +2,9 @@
 //  - Hoofdadmin: weekends aanmaken/verwijderen, weekendverantwoordelijken aanmaken en toewijzen,
 //    en het allereerste weekend (oude data op de root van de database) overzetten.
 //  - Weekendverantwoordelijke: naam, data en functies van zijn weekend, en de uitnodigingslink.
-import { $, $$, esc, toast } from './common.js?v=w1';
-import { FEATURES, DEFAULT_FEATURES, cleanWeekendId, validWeekendId, weekendUrl, setWeekend, weekendId } from './weekend.js?v=w1';
-import { db, ref, get, set, update, wref, wpath, createOwnerAccount, cleanUsername } from './fb.js?v=w1';
+import { $, $$, esc, toast } from './common.js?v=w2';
+import { FEATURES, DEFAULT_FEATURES, cleanWeekendId, validWeekendId, weekendUrl, setWeekend, weekendId } from './weekend.js?v=w2';
+import { db, ref, get, set, update, wref, wpath, createOwnerAccount, cleanUsername } from './fb.js?v=w2';
 
 const val = async (p) => (await get(ref(db, p)).catch(() => null))?.val() ?? null;
 const newInvite = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');

@@ -1,10 +1,10 @@
 // Hitster op de gsm: meedoen met de code, je tijdlijn bekijken en (als je aan de beurt bent)
 // het liedje op de juiste plek leggen.
-import { $, $$, ART, AVATARS, esc, shell, toast, confetti, av, setAvatars, getSessionHint, setSessionHint } from './common.js?v=w1';
+import { $, $$, ART, AVATARS, esc, shell, toast, confetti, av, setAvatars, getSessionHint, setSessionHint } from './common.js?v=w2';
 import {
   configured, db, wref, ref, get, set, onValue, onDisconnect, serverTimestamp, useAuth, ensureAnon, currentUser, notConfiguredHtml, watchAvatars, resolveCode, weekendId,
-} from './fb.js?v=w1';
-import { timelineHtml, sortCards, cardHtml } from './hitster.js?v=w1';
+} from './fb.js?v=w2';
+import { timelineHtml, sortCards, cardHtml } from './hitster.js?v=w2';
 
 shell('play');
 const app = $('#app');

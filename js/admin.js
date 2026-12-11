@@ -1,19 +1,19 @@
 // Admin: inloggen, quizzen maken, weekendbrieven schrijven, instellingen.
-import { $, $$, ART, esc, shell, toast, uid, parseMediaUrl, mediaHtml, compressImage, md, fmtDate, setSessionHint, AVATAR_BGS, avatarPreview, av, setAvatars } from './common.js?v=w1';
-import { renderTwister, LIMBS } from './twister.js?v=w1';
-import { makeMap, eggPin, goalPin, tColor, distanceKm, fmtKm, dayLabel, edgesTable, dayIndex } from './mapkit.js?v=w1';
-import { flatGuesses, addGuessPins, focusPins, mountGuessBoard } from './guessboard.js?v=w1';
-import { mountPlaylistAdmin } from './playlistadmin.js?v=w1';
-import { loadMissions, missionsToolbar, missionField, wireMissions } from './missions.js?v=w1';
-import { mountScoreAdmin } from './scoreadmin.js?v=w1';
-import { mountHitsterAdmin } from './hitsteradmin.js?v=w1';
-import { handleCallback as spotifyCallback } from './spotify.js?v=w1';
-import { mountWeekends, mountWeekendSettings, inviteCard, wireInviteCard } from './weekendadmin.js?v=w1';
-import { weekendId, setWeekend, cacheMeta, hasFeature } from './weekend.js?v=w1';
+import { $, $$, ART, esc, shell, toast, uid, parseMediaUrl, mediaHtml, compressImage, md, fmtDate, setSessionHint, AVATAR_BGS, avatarPreview, av, setAvatars } from './common.js?v=w2';
+import { renderTwister, LIMBS } from './twister.js?v=w2';
+import { makeMap, eggPin, goalPin, tColor, tempFor, distanceKm, fmtKm, dayLabel, edgesTable, dayIndex } from './mapkit.js?v=w2';
+import { flatGuesses, addGuessPins, focusPins, mountGuessBoard } from './guessboard.js?v=w2';
+import { mountPlaylistAdmin } from './playlistadmin.js?v=w2';
+import { loadMissions, missionsToolbar, missionField, wireMissions } from './missions.js?v=w2';
+import { mountScoreAdmin } from './scoreadmin.js?v=w2';
+import { mountHitsterAdmin } from './hitsteradmin.js?v=w2';
+import { handleCallback as spotifyCallback } from './spotify.js?v=w2';
+import { mountWeekends, mountWeekendSettings, inviteCard, wireInviteCard } from './weekendadmin.js?v=w2';
+import { weekendId, setWeekend, cacheMeta, hasFeature } from './weekend.js?v=w2';
 import {
   configured, db, wref, ref, get, set, update, remove, push, useAuth, currentUser, notConfiguredHtml,
   signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential, whoAmI, watchAvatars, loadMeta, restGet,
-} from './fb.js?v=w1';
+} from './fb.js?v=w2';
 
 shell('admin');
 const app = $('#app');
@@ -712,8 +712,9 @@ function wireAvatarEditor(box, state, onChange) {
 async function raadkaartAdmin() {
   frame('raadkaart', '<div class="card muted">Laden…</div>');
   const val = async (p) => (await get(wref(p))).val();
-  const [secret, config, reveal, guesses, members, excl] = await Promise.all(
-    ['raadkaart/secret', 'raadkaart/config', 'raadkaart/reveal', 'raadkaart/guesses', 'members', 'raadkaart/excluded'].map(val));
+  const [secret, config, reveal, guesses, members, excl, shown] = await Promise.all(
+    ['raadkaart/secret', 'raadkaart/config', 'raadkaart/reveal', 'raadkaart/guesses', 'members', 'raadkaart/excluded', 'scoreboard/raadkaart'].map(val));
+  const done = config?.done || null; // afgesloten: niemand kan nog raden, iedereen ziet de volgorde, de locatie blijft geheim
   const all = guesses || {};
   const mem = members || {};
   let spot = secret ? { lat: secret.lat, lng: secret.lng } : null;
@@ -730,6 +731,15 @@ async function raadkaartAdmin() {
     return { uid, name: mem[uid]?.name || 'Chef-kok (test)', n: list.length, ...b };
   }).sort((a, c) => (a.km ?? 0) - (c.km ?? 0));
 
+  // Volgorde bij het afsluiten: de beste gok van elke weekendganger, wie het dichtst zat eerst.
+  // Uitgesloten weekendgangers tellen niet mee; testgokken (en de admin) alleen in testmodus.
+  const testOn = !!config?.test;
+  const order = spot ? Object.entries(all).filter(([id]) => !excluded[id] && (mem[id] || testOn)).map(([id, g]) => {
+    const list = Object.values(g).filter((x) => testOn || !x.test);
+    if (!list.length) return null;
+    return { uid: id, name: mem[id]?.name || 'Chef-kok (test)', km: Math.min(...list.map((x) => distanceKm(x, spot))) };
+  }).filter(Boolean).sort((a, c) => a.km - c.km) : [];
+
   $('#view').innerHTML = `
     <div class="rk-grid">
       <div class="card rk-mapcard"><div id="amap" class="rk-map"></div></div>
@@ -739,7 +749,7 @@ async function raadkaartAdmin() {
           ${locked ? `<p class="notice" style="margin:0;font-size:.9rem">🔒 Er ${count === 1 ? 'is al 1 gok' : `zijn al ${count} gokken`}: de locatie ligt vast. Wis alle gokken om ze te verplaatsen.</p>`
             : '<p class="muted" style="margin:0">Klik op de kaart om de weekendlocatie te prikken. Niemand anders kan die lezen.</p>'}
           <div class="field" style="margin:0"><label>Naam (bij de onthulling)</label><input class="input" id="rkname" value="${esc(secret?.name || '')}" placeholder="bv. Durbuy"></div>
-          <label class="check-row"><input type="checkbox" id="rkopen" ${config?.open ? 'checked' : ''}> De kaart is open om te raden</label>
+          <label class="check-row"><input type="checkbox" id="rkopen" ${config?.open ? 'checked' : ''} ${done ? 'disabled' : ''}> De kaart is open om te raden${done ? ' <small class="muted">(afgelopen)</small>' : ''}</label>
           <label class="check-row"><input type="checkbox" id="rktest" ${config?.test ? 'checked' : ''}> 🧪 Testmodus: onbeperkt raden, ook voor jou als admin</label>
           <button class="btn ok" id="rksave">Opslaan</button>
         </div>
@@ -750,6 +760,19 @@ async function raadkaartAdmin() {
           <div class="rk-exclude">${Object.entries(mem).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, m]) => `
             <label class="check-row"><input type="checkbox" data-excl="${esc(id)}" ${excluded[id] ? 'checked' : ''}>${av({ member: true }, id)} ${esc(m.name)}</label>`).join('') || '<p class="muted">Nog geen weekendgangers.</p>'}</div>
         </div>
+        ${reveal ? '' : `<div class="card stack">
+          <h3 style="margin:0">🏁 Afsluiten en volgorde tonen</h3>
+          ${done && !shown?.ranking ? '<p class="notice" style="margin:0;font-size:.9rem">⚠️ De raadkaart is afgesloten, maar de volgorde is niet opgeslagen (afgesloten met een oudere versie). Klik op <b>🔄 Volgorde bijwerken</b>.</p>' : ''}
+          ${done ? `<p style="margin:0">✅ Afgesloten op ${esc(fmtTime(done.at))}. Iedereen ziet de volgorde; de locatie blijft geheim tot je ze onthult.</p>`
+            : '<p class="muted" style="margin:0;font-size:.9rem">Is de locatie geraden? Dan sluit deze knop de raadkaart en ziet iedereen de volgorde (wie het dichtst zat eerst), zonder afstanden en zonder de locatie. Er gaan geen punten naar het scorebord.</p>'}
+          ${testOn ? '<p class="notice" style="margin:0;font-size:.85rem">🧪 Testmodus: testgokken tellen mee in de volgorde.</p>' : ''}
+          <ol class="rk-rank">${order.map((r, i) => `<li><span class="rk-pos">${i === 0 ? '🏆' : i + 1}</span>${av({ member: true }, r.uid)}<b>${esc(r.name)}</b>
+            <span class="rk-km" style="background:${tColor(tempFor(r.km))}">${fmtKm(r.km)}</span></li>`).join('') || '<li class="muted">Nog niemand heeft gegokt.</li>'}</ol>
+          <small class="muted">De afstanden zie alleen jij.</small>
+          ${done ? `<div class="row">${order.length ? '<button class="btn ghost small" id="rkclose">🔄 Volgorde bijwerken</button>' : ''}
+              <button class="btn ghost small" id="rkreopen">↩️ Heropenen</button></div>`
+            : order.length ? '<button class="btn bacon big" id="rkclose">🏁 Afsluiten en volgorde tonen</button>' : ''}
+        </div>`}
         <div class="card stack">
           ${reveal ? `<p style="margin:0">✅ Onthuld: <b>${esc(reveal.name)}</b>. Winnaar: <b>${esc(reveal.results?.[0]?.name || '–')}</b></p>
             <button class="btn ghost" id="rkunreveal">↩️ Onthulling intrekken</button>`
@@ -792,7 +815,7 @@ async function raadkaartAdmin() {
     await update(wref('raadkaart'), {
       secret: { lat: spot.lat, lng: spot.lng, k: Math.cos((spot.lat * Math.PI) / 180), name },
       edges: edgesTable(), // afstandsgrenzen voor de 40 temperaturen (gebruikt door de databaseregels)
-      'config/open': $('#rkopen').checked,
+      'config/open': done ? false : $('#rkopen').checked, // afgelopen blijft dicht tot je heropent
       'config/test': $('#rktest').checked,
     });
     toast('Raadkaart opgeslagen 🗺️', 'ok');
@@ -820,6 +843,31 @@ async function raadkaartAdmin() {
       if (reveal) toast('Let op: de onthulling is al gebeurd. Trek ze in en onthul opnieuw om de ranking bij te werken.');
     };
   });
+  // Afsluiten: raadkaart dicht, en de volgorde (alleen namen, geen afstanden) is voor iedereen zichtbaar, ook op de homepage.
+  // De volgorde staat in scoreboard/raadkaart omdat dat publiek leesbaar is (de homepage leest zonder in te loggen).
+  // De winnaar krijgt de quizbonus, maar dat staat nergens: dat blijft een verrassing.
+  $('#rkclose')?.addEventListener('click', async () => {
+    if (!confirm(done ? 'De volgorde opnieuw berekenen?' : 'De raadkaart afsluiten? Niemand kan dan nog raden en iedereen ziet de volgorde (ook op de homepage). De locatie blijft geheim.')) return;
+    try {
+      const at = done?.at || Date.now();
+      const test = testOn ? { test: true } : {};
+      await update(wref(), {
+        'raadkaart/config/open': false,
+        'raadkaart/config/done': { at, winner: order[0].uid, ...test },
+        'scoreboard/raadkaart': { at, ranking: order.map((r) => ({ uid: r.uid, name: r.name })), ...test },
+      });
+      toast('Raadkaart afgesloten 🏁', 'ok');
+    } catch {
+      toast('Dat lukte niet', 'bad');
+    }
+    raadkaartAdmin();
+  });
+  $('#rkreopen')?.addEventListener('click', async () => {
+    if (!confirm('De raadkaart weer openzetten? De volgorde verdwijnt dan (ook van de homepage).')) return;
+    await update(wref(), { 'raadkaart/config/open': true, 'raadkaart/config/done': null, 'scoreboard/raadkaart': null });
+    toast('Raadkaart weer open ↩️', 'ok');
+    raadkaartAdmin();
+  });
   $('#rkunreveal')?.addEventListener('click', async () => {
     if (!confirm('Onthulling intrekken? De locatie wordt weer geheim.')) return;
     await remove(wref('raadkaart/reveal'));
@@ -841,7 +889,9 @@ async function raadkaartAdmin() {
   };
   $('#rkreset').onclick = async () => {
     if (!confirm('Alle gokken van iedereen wissen?')) return;
-    await update(wref('raadkaart'), { guesses: null, last: null, reveal: null });
+    await update(wref(), {
+      'raadkaart/guesses': null, 'raadkaart/last': null, 'raadkaart/reveal': null, 'raadkaart/config/done': null, 'scoreboard/raadkaart': null,
+    });
     toast('Alle gokken gewist 🧹');
     raadkaartAdmin();
   };
@@ -876,7 +926,7 @@ async function raadkaartLight() {
       <aside class="rk-side">
         <div class="card stack">
           <p style="margin:0">👀 Je ziet alle gokken en hoe warm ze zitten, maar niet de geheime locatie. Afstanden zijn daarom de band van het eitje.</p>
-          <p class="muted" style="margin:0">Kaart: <b>${config?.open ? 'open' : 'dicht'}</b>${reveal ? ` · onthuld: <b>${esc(reveal.name || '')}</b>` : ''}</p>
+          <p class="muted" style="margin:0">Kaart: <b>${config?.done ? 'afgesloten, volgorde getoond' : config?.open ? 'open' : 'dicht'}</b>${reveal ? ` · onthuld: <b>${esc(reveal.name || '')}</b>` : ''}</p>
           <a class="btn pan" href="raadkaart.html">🗺️ Zelf raden</a>
         </div>
         <div class="card" id="rkboard"></div>

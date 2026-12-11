@@ -1,8 +1,8 @@
 // Admin-tabblad "Scorebord": punten uitdelen voor spelletjes (volgens volgorde of vrij),
 // en (alleen de hoofdadmin) rondes aanpassen of verwijderen.
-import { $, $$, esc, toast, uid, av, setAvatars } from './common.js?v=w1';
-import { db, wref, ref, get, set, remove, onValue, watchAvatars } from './fb.js?v=w1';
-import { totals, orderPoints, sortedEntries, KIND_ICON, standings, animateFigures } from './scoreboard.js?v=w1';
+import { $, $$, esc, toast, uid, av, setAvatars } from './common.js?v=w2';
+import { db, wref, ref, get, set, remove, onValue, watchAvatars } from './fb.js?v=w2';
+import { totals, orderPoints, sortedEntries, KIND_ICON, standings, animateFigures } from './scoreboard.js?v=w2';
 
 let unsub = null;
 

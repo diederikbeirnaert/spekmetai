@@ -1,7 +1,7 @@
 // Weekendscorebord: gedeelde rekenlogica en weergave (zonder Firebase, zodat ook de homepage dit kan gebruiken).
-import { esc, av, avatarOf } from './common.js?v=w1';
-import { playMove, hasMove, LEGACY_MOVES } from './moves.js?v=w1';
-import { figure as drawFigure } from './avatarkit.js?v=w1';
+import { esc, av, avatarOf } from './common.js?v=w2';
+import { playMove, hasMove, LEGACY_MOVES } from './moves.js?v=w2';
+import { figure as drawFigure } from './avatarkit.js?v=w2';
 // Een "ronde" is een quiz of spelletje: { title, kind: 'quiz' | 'game' | 'bonus', at, points: { uid: n }, names: { uid: naam } }.
 
 // Punten volgens plaats: met n spelers krijgt de eerste n punten, de laatste 1.
@@ -43,12 +43,16 @@ export function totals(entries, { includeTest = false } = {}) {
   return list;
 }
 
+// De raadkaartvolgorde (scoreboard/raadkaart) als wedren: de eerste aan de finish, de laatste het verst erachter.
+export const rankingList = (ranking) => (ranking || []).map((r, i, a) => ({ uid: r.uid, name: r.name, total: a.length - i, rank: i + 1 }));
+
 export const sortedEntries = (entries) => Object.entries(entries || {}).map(([id, e]) => ({ id, ...e })).sort((a, b) => (b.at || 0) - (a.at || 0));
 export const KIND_ICON = { quiz: '🍳', game: '🎲', bonus: '⭐' };
 
 // Het klassement als wedren: elke avatar rent over een spekreep naar zijn puntentotaal.
 // Leider: kroon + salto's, 2e stuitert, 3e wiebelt, de rest dribbelt, de laatste zweet.
-export function standings(list) {
+// Met `noTotals` staat er geen puntentotaal achteraan (bv. voor de raadkaart, waar alleen de volgorde telt).
+export function standings(list, { noTotals = false } = {}) {
   if (!list.length) return '<p class="muted" style="margin:0">Nog geen punten. Laat de spelen beginnen! 🥓</p>';
   const max = Math.max(1, ...list.map((p) => p.total));
   const lastRank = list.at(-1).rank;
@@ -66,7 +70,7 @@ export function standings(list) {
         </span>
         <span class="sb-finish" title="Finish">🏁</span>
       </span>
-      <b class="sb-total">${p.total}</b></li>`;
+      <b class="sb-total">${noTotals ? '' : p.total}</b></li>`;
   }).join('')}</ol>`;
 }
 

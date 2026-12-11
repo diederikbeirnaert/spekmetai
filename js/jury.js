@@ -1,8 +1,8 @@
 // Jury-gsm: met code + pin binnen, dan per vraag de kleuren van de matspelers aantikken.
-import { $, ART, esc, shell, toast, av, setAvatars } from './common.js?v=w1';
-import { configured, db, wref, ref, get, set, onValue, useAuth, ensureAnon, notConfiguredHtml, watchAvatars, resolveCode } from './fb.js?v=w1';
-import { LIMBS, COLORS } from './twister.js?v=w1';
-import { mountJuryPanel } from './jurypanel.js?v=w1';
+import { $, ART, esc, shell, toast, av, setAvatars } from './common.js?v=w2';
+import { configured, db, wref, ref, get, set, onValue, useAuth, ensureAnon, notConfiguredHtml, watchAvatars, resolveCode } from './fb.js?v=w2';
+import { LIMBS, COLORS } from './twister.js?v=w2';
+import { mountJuryPanel } from './jurypanel.js?v=w2';
 
 shell('jury');
 const app = $('#app');

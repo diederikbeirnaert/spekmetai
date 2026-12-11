@@ -1,11 +1,11 @@
 // Homepage. Zonder weekend (of met ?kies=1): algemene uitleg en een lijst om je weekend te kiezen.
 // Met een weekend: de homepage van dat weekend, met alleen de functies die het weekend aanzette.
-import { $, ART, shell, esc, fmtDate, setAvatars, getSessionHint } from './common.js?v=w1';
-import { weekendId, setWeekend, cacheMeta, hasFeature, FEATURES } from './weekend.js?v=w1';
-import { fetchLetters, letterExcerpt } from './letters.js?v=w1';
-import { firebaseConfig } from './firebase-config.js?v=w1';
-import { rankSongs } from './songs.js?v=w1';
-import { totals, sortedEntries, standings, KIND_ICON, animateFigures, figureSlot } from './scoreboard.js?v=w1';
+import { $, ART, shell, esc, fmtDate, setAvatars, getSessionHint } from './common.js?v=w2';
+import { weekendId, setWeekend, cacheMeta, hasFeature, FEATURES } from './weekend.js?v=w2';
+import { fetchLetters, letterExcerpt } from './letters.js?v=w2';
+import { firebaseConfig } from './firebase-config.js?v=w2';
+import { rankSongs } from './songs.js?v=w2';
+import { totals, sortedEntries, standings, KIND_ICON, animateFigures, figureSlot, rankingList } from './scoreboard.js?v=w2';
 
 const ready = !String(firebaseConfig.apiKey).startsWith('VUL');
 const rest = async (p) => {
@@ -146,15 +146,16 @@ async function loadTopSongs() {
 // Weekendscorebord bovenaan, ververst om de 30 seconden (alleen opnieuw tekenen als er iets veranderde).
 let lastScores = '';
 async function loadScores() {
-  const [entries, avatars, config] = await Promise.all(['scoreboard/entries', 'avatars', 'scoreboard/config'].map((p) => rest(`weekends/${W}/${p}`).catch(() => null)));
-  const sig = JSON.stringify([entries, config, avatars]);
+  const [entries, avatars, config, rk] = await Promise.all(['scoreboard/entries', 'avatars', 'scoreboard/config', 'scoreboard/raadkaart'].map((p) => rest(`weekends/${W}/${p}`).catch(() => null)));
+  const sig = JSON.stringify([entries, config, avatars, rk]);
   if (sig === lastScores) return;
   lastScores = sig;
   setAvatars(avatars || {});
   const test = config?.test === true;
   const list = totals(entries || {}, { includeTest: test });
   const latest = sortedEntries(entries || {}).filter((e) => test || !e.test)[0];
-  if (!list.length) return showLineup(avatars || {});
+  const rkCard = raadkaartCard(rk);
+  if (!list.length) return showLineup(avatars || {}, rkCard);
   $('#homescores').innerHTML = `
     <div class="card home-board slide-up">
       <div class="row" style="justify-content:space-between;align-items:baseline">
@@ -163,17 +164,34 @@ async function loadScores() {
       </div>
       ${test ? '<p class="sb-testnote">🧪 Testmodus: deze punten zijn een test en tellen niet echt mee.</p>' : ''}
       ${standings(list)}
-    </div>`;
+    </div>${rkCard}`;
   animateFigures($('#homescores'));
 }
 
+// Volgorde van de raadkaart (na het afsluiten door de admin): zelfde wedren, maar zonder punten.
+function raadkaartCard(rk) {
+  if (!rk?.ranking?.length) return '';
+  return `<div class="card home-board slide-up" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between;align-items:baseline">
+      <h2 style="margin:0">🗺️ Raadkaart: wie zat het dichtst?</h2>
+      <small class="muted">De locatie blijft nog geheim 🤫</small>
+    </div>
+    ${rk.test ? '<p class="sb-testnote">🧪 Testvolgorde: dit is een test.</p>' : ''}
+    ${standings(rankingList(rk.ranking), { noTotals: true })}
+  </div>`;
+}
+
 // Nog geen punten: alle poppetjes naast elkaar (tik voor de signature move).
-function showLineup(avatars) {
+function showLineup(avatars, extra = '') {
   const people = Object.entries(avatars).filter(([, a]) => a.cfg || a.img).sort((a, b) => String(a[1].name || '').localeCompare(String(b[1].name || '')));
-  if (!people.length) return void ($('#homescores').innerHTML = '');
+  if (!people.length) {
+    $('#homescores').innerHTML = extra;
+    if (extra) animateFigures($('#homescores'));
+    return;
+  }
   $('#homescores').innerHTML = `<div class="card home-board slide-up">
     <h2 style="margin:0">🏆 Weekendscorebord</h2>
     <p class="muted" style="margin:4px 0 0">Nog geen punten… de deelnemers warmen zich op! Tik op iemand. 👆</p>
-    <div class="sb-lineup">${people.map(([uid, a]) => `<figure>${figureSlot(uid, 'wave')}<figcaption>${esc(a.name || '')}</figcaption></figure>`).join('')}</div></div>`;
+    <div class="sb-lineup">${people.map(([uid, a]) => `<figure>${figureSlot(uid, 'wave')}<figcaption>${esc(a.name || '')}</figcaption></figure>`).join('')}</div></div>${extra}`;
   animateFigures($('#homescores'));
 }

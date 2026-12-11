@@ -179,6 +179,7 @@ Weekendgangers raden waar het weekend doorgaat.
 **Admin → 🗺️ Raadkaart:**
 - Prik de geheime locatie, geef ze een naam en zet de kaart open. Klik altijd op **Opslaan**: dat stuurt ook de tabel met de 40 temperatuurgrenzen mee.
 - Met **🧪 Testmodus** mag je onbeperkt raden, ook als admin. Achteraf wis je de testgokken met één knop.
+- **🏁 Afsluiten en volgorde tonen**: jij beslist wanneer de locatie geraden is. De knop sluit de raadkaart voor iedereen en toont de volgorde (wie het dichtst zat eerst), zonder afstanden en zonder de locatie, op de raadkaart én op de homepage (als wedren onder het weekendscorebord, maar zonder punten). Er gaan geen punten naar het scorebord. De eerste krijgt de quizbonus (zie hieronder), ook al vóór de onthulling; dat staat nergens bij. **↩️ Heropenen** draait het terug.
 - **🥚 Onthul** toont de locatie aan iedereen. Alle avatars verschijnen op hun beste gok, met de afstand erbij. Wie het dichtst zat, wint.
 
 **Quizbonus:** zet in een quiz **🗺️ Raadkaart-bonus** aan. Dan krijgt de winnaar ×1,2 op al haar punten in die quiz.

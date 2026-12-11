@@ -1,9 +1,9 @@
 // Admin-tabblad voor de weekendplaylist: Spotify koppelen en synchroniseren, liedjes beheren,
 // en de quiz "Wie voegde dit toe?" maken.
-import { $, $$, esc, toast, uid, av, setAvatars } from './common.js?v=w1';
-import { db, wref, ref, get, set, update, onValue, watchAvatars } from './fb.js?v=w1';
-import { rankSongs, djRanking, buildWhoAddedQuiz } from './songs.js?v=w1';
-import * as spotify from './spotify.js?v=w1';
+import { $, $$, esc, toast, uid, av, setAvatars } from './common.js?v=w2';
+import { db, wref, ref, get, set, update, onValue, watchAvatars } from './fb.js?v=w2';
+import { rankSongs, djRanking, buildWhoAddedQuiz } from './songs.js?v=w2';
+import * as spotify from './spotify.js?v=w2';
 
 const AUTO_MS = 5 * 60 * 1000;
 let autoTimer = null;

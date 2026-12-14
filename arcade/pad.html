@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b2d42">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="arcade.css">
+<title>Controller · SpekmetAI Arcade</title>
+<script type="module" src="pad.js"></script>
+</head>
+<body class="pad">
+
+<section id="setup" class="screen">
+  <div class="panel">
+    <h1>🎮 Doe mee</h1>
+    <label id="codeRow">Code op de tv
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+    </label>
+    <label>Je naam
+      <input id="name" maxlength="14" autocomplete="nickname" placeholder="Bv. Spekkie">
+    </label>
+    <div class="emoji-grid" id="emojis"></div>
+    <button id="joinBtn" class="big-btn">Meedoen</button>
+    <p id="setupErr" class="err"></p>
+  </div>
+</section>
+
+<section id="lobby" class="screen hidden">
+  <div class="panel wide">
+    <div class="me-row">
+      <div class="me"><span class="me-emoji"></span><span class="me-name"></span></div>
+      <button class="small-btn inline" id="editBtn">✏️ Aanpassen</button>
+    </div>
+    <div class="me-league" id="league"></div>
+    <button class="kart-btn" id="kartBtn" type="button">
+      <span class="kart-btn-em" id="kartEm">🥓</span>
+      <span class="kart-btn-txt"><b>🏎️ Mijn kart</b><small id="kartSub">Kies je personage, kart en kleur</small></span>
+      <span class="kart-btn-go">›</span>
+    </button>
+    <h2>Kies een spel</h2>
+    <div class="game-list" id="games"></div>
+    <div id="opts"></div>
+    <p class="note" id="note"></p>
+    <button class="big-btn go" data-send="start" id="startBtn">▶ Start</button>
+  </div>
+</section>
+
+<section id="garage" class="screen hidden">
+  <div class="panel wide garage-panel">
+    <h1 class="g-title">🏎️ Mijn kart</h1>
+    <p class="g-intro">Voor Pannenrace 3D: kies je personage, kart, banden en kleur.</p>
+    <div id="garageBody"></div>
+    <button class="big-btn go g-done" id="garageDone" type="button">✅ Klaar</button>
+  </div>
+</section>
+
+<section id="wait" class="screen hidden">
+  <div class="panel center">
+    <div class="me"><span class="me-emoji"></span><span class="me-name"></span></div>
+    <h2 id="waitTitle">Er is een spel bezig</h2>
+    <p class="muted" id="waitText">Bij het volgende spel doe je mee. Kijk ondertussen naar de tv! 📺</p>
+  </div>
+</section>
+
+<section id="results" class="screen hidden">
+  <div class="panel center">
+    <div class="me"><span class="me-emoji"></span><span class="me-name"></span></div>
+    <h2 id="resultText">Gedaan!</h2>
+    <p class="muted" id="resultSub"></p>
+    <button class="big-btn go" data-send="again" id="againBtn">🔁 Nog eens</button>
+    <button class="small-btn" data-send="menu" id="menuBtn">🏠 Naar het menu</button>
+  </div>
+</section>
+
+<section id="ctrl" class="screen hidden">
+  <div class="hud">
+    <span id="hudL">–</span>
+    <span id="hudR"></span>
+  </div>
+  <div id="steer" class="steer">
+    <div class="steer-track"><div class="steer-knob" id="knob"></div></div>
+    <div class="stick-base" id="stickBase"><div class="stick-knob" id="stickKnob"></div></div>
+    <p id="steerHint">◀ sturen ▶</p>
+  </div>
+  <div class="btns" id="btns">
+    <button id="cBtn" class="pbtn item empty" aria-label="Item"><span>·</span></button>
+    <button id="bBtn" class="pbtn brake">REM</button>
+    <button id="aBtn" class="pbtn gas">GAS</button>
+  </div>
+  <div id="rotate" class="rotate">
+    <div>📱↻</div>
+    <p>Draai je gsm liggend</p>
+    <button class="small-btn" id="portraitOk">Toch zo spelen</button>
+  </div>
+</section>
+
+<div id="status" class="status hidden"></div>
+</body>
+</html>

@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const arcade = require('./arcade-server');
 
 const PORT = +process.env.PORT || 8080;
 const ROOT = __dirname;
@@ -13,8 +14,14 @@ const TYPES = {
   '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon',
 };
 
-http.createServer((req, res) => {
+const lanAddress = () => Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal);
+
+const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // Zoals GitHub Pages: /arcade wordt /arcade/ als die map een index.html heeft.
+  if (!p.endsWith('/') && !path.extname(p) && fs.existsSync(path.join(ROOT, path.normalize(p), 'index.html'))) {
+    return res.writeHead(301, { Location: p + '/' + (new URL(req.url, 'http://x').search) }).end();
+  }
   if (p.endsWith('/')) p += 'index.html';
   const file = path.join(ROOT, path.normalize(p));
   if (!file.startsWith(ROOT)) return res.writeHead(403).end();
@@ -24,9 +31,12 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   });
-}).listen(PORT, () => {
-  const lan = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal);
+});
+arcade.attach(server, () => { const l = lanAddress(); return l ? `http://${l.address}:${PORT}` : null; });
+server.listen(PORT, () => {
+  const lan = lanAddress();
   console.log(`\n  🍳 SpekmetAI draait!\n\n  Op deze computer:  http://localhost:${PORT}`);
   if (lan) console.log(`  Op je gsm (zelfde wifi): http://${lan.address}:${PORT}`);
+  console.log(`\n  🏁 Arcade (op de tv):  http://localhost:${PORT}/arcade`);
   console.log('\n  Stoppen: Ctrl+C\n');
 });

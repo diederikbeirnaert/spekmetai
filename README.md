@@ -237,6 +237,73 @@ In hetzelfde tabblad maak je met één klik een quiz met fragmenten uit de playl
 
 In **Admin → 🌀 Twister** vind je een draaischijf in spiegelei-stijl. Klik op het ei of op **Draai!**.
 
+## 🏁 Arcade: games op de tv met je gsm als controller
+
+Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het menu**. Je surft er zelf naartoe.
+
+1. Sluit de Mac aan op de tv (HDMI of AirPlay) en start de lokale server: `node server.js`.
+2. Surf op de Mac naar `http://localhost:8080/arcade` en druk op **F** voor volledig scherm.
+3. Iedereen scant de QR-code op de tv met zijn gsm (zelfde wifi) en kiest een naam en een icoontje.
+4. Kies een spel en de opties, op de gsm of met de muis op de Mac, en druk op **Start**.
+
+### De games
+
+| Game | Spelers | Wat |
+|---|---|---|
+| 🏎️ **Pannenrace 3D** | 1–4 (split-screen) + CPU's tot 8 karts | Kartracen in 3D: 12 circuits in 3 bekers, je eigen kart en personage, driften, schansen, nitropads, obstakels en afgronden. Items: 🥓 spekturbo, 🥚 ei, 🍅 tomatenraket, 🧈 botervlek, 🌶️ hete peper |
+| 🏁 **Pannenrace Classic** | 1–8 | Kartracen van bovenaf, het hele circuit op één scherm. 3 circuits |
+| 🍳 **Pan-Sumo** | 1–8 | Duw iedereen uit de pan; de pan wordt steeds kleiner |
+| 🥓 **Spekslierten** | 1–8 | Laat een spekspoor achter en raak niets |
+| 🥚 **Eiervangers** | 1–8 | Vang eieren en spek met je pan, ontwijk aangebrand brood en vuurwerk |
+
+### Pannenrace 3D
+
+- **Circuits en bekers**
+  - 🥚 Eierbeker: Pannenkoekpark, Kippenren, IJskastcircuit, Koffiekust
+  - 🥓 Spekbeker: Spekcanyon, Siroopmoeras, Broodroostervulkaan, Grote Keuken
+  - 🏆 Gouden Pan-beker: Croissantstad, Slagroomhemel, Kaasberg, Gouden Pan GP
+- **Garage** (🏎️ Mijn kart op de gsm; voor toetsenbordspelers: klik op hun naam op de tv): kies uit 12 personages
+  (licht, middel, zwaar), 6 karts, 5 soorten banden en een kleur. Samen bepalen ze topsnelheid, acceleratie,
+  gewicht, wendbaarheid, grip, offroad en mini-turbo.
+- **Driften**: druk DRIFT (de kart maakt een hopje), blijf DRIFT vasthouden en stuur. Gas hoeft dan niet: de kart
+  geeft zelf gas, en op de gsm kan je duim gewoon van GAS naar DRIFT schuiven. De vonken worden blauw, oranje en paars;
+  laat los voor een mini-turbo. Naar binnen sturen = krappere bocht en sneller opladen.
+  Bijna stilstaand is DRIFT remmen en achteruitrijden.
+- **Schansen**: druk DRIFT in de lucht voor een trick en een boost bij de landing. **Nitropads** geven vanzelf een boost.
+- **Pas op voor**: rollende eieren, keien en kaaswielen, broodroosters die de weg platdrukken, stroop en modder,
+  en bruggen zonder rand. Wie valt, wordt door de spatel teruggezet.
+
+Alleen spelen kan altijd: **CPU-tegenstanders** vullen aan (aan/uit en niveau in het menu). Zonder gsm speel je
+met het toetsenbord, met twee tegelijk: pijltjes (+ spatie, shift, enter) en ZQSD (+ E, R, A), standaard op een
+AZERTY-toetsenbord. Met **⌨️ Toetsen** (of **T**) stel je zelf de toetsen in.
+**Esc** stopt een spel, **K** opent het klassement, **1–5** kiest een game.
+
+### Bekers, leagues en scoreborden
+
+- **Bekers** (bij de races): Eierbeker, Spekbeker en de Grote Ontbijtbeker. Punten per race (15, 12, 10, …), podium en trofeeën.
+- **League**: elke speler (per gsm) heeft een rating die stijgt of daalt na elk spel, ook tegen CPU's.
+  Leagues: 🥚 Rauw Ei → 🐣 Zachtgekookt → 🍳 Spiegelei → 🧈 Omelet → 🏅 Gouden Pan → 👑 Spekmeester, met promotie en degradatie.
+- **Records**: snelste ronde en racetijd per circuit, hoogste scores in de minigames (top 5).
+- **Klassement van vanavond**: punten voor elk gespeeld spel.
+
+Alles wordt bewaard in de browser van de Mac (localStorage). In het klassement kan je alles wissen.
+
+### Bestanden
+
+| Bestand | Wat |
+|---|---|
+| `arcade/index.html` + `host.js` | Het grote scherm: menu, spelers, bekers, uitslag, league en klassement |
+| `arcade/pad.html` + `pad.js` | De gsm als controller en als menu |
+| `arcade/stats.js` | Ratings, leagues, records en bekers |
+| `arcade/garage.js` | Personages, karts, banden en hun stats (garage) |
+| `arcade/games/` | De games, elk één bestand. `games/README.md` beschrijft hoe je er een toevoegt |
+| `arcade/games/kart3d-*.js` | De 3D-race: circuits (`-tracks`), decor per thema (`-themes`), karts en personages (`-models`) |
+| `arcade-server.js` | WebSocket-relay in `server.js` tussen tv en gsm's, zonder dependencies |
+
+De arcade werkt enkel via de lokale server, niet via GitHub Pages: de gsm's praten rechtstreeks over je wifi met de Mac.
+Zo is er bijna geen vertraging bij het sturen. De 3D-race laadt three.js van het internet; zonder internet verdwijnt
+alleen die game uit het menu.
+
 ## Data en back-up
 
 Alles staat in de Firebase Realtime Database. Die is zelf één grote JSON-boom:

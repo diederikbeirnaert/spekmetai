@@ -41,6 +41,14 @@
       <span class="kart-btn-txt"><b>🏎️ Mijn kart</b><small id="kartSub">Kies je personage, kart en kleur</small></span>
       <span class="kart-btn-go">›</span>
     </button>
+    <div class="opt-row steer-row">
+      <span class="opt-label">Sturen in races</span>
+      <div class="chips">
+        <button class="chip" type="button" data-steer="touch">👆 Schuiven</button>
+        <button class="chip" type="button" data-steer="tilt">📱 Kantelen</button>
+      </div>
+      <p class="steer-msg hidden" id="steerMsg"></p>
+    </div>
     <h2>Kies een spel</h2>
     <div class="game-list" id="games"></div>
     <div id="opts"></div>
@@ -82,6 +90,9 @@
     <span id="hudR"></span>
   </div>
   <div id="steer" class="steer">
+    <button id="lookBtn" class="look-btn hidden" type="button" aria-label="Achteruit kijken">👀</button>
+    <button id="centerBtn" class="center-btn" type="button">🎯 Midden</button>
+    <div class="wheel" id="wheel"><div class="wheel-rim"><i></i><b></b></div></div>
     <div class="steer-track"><div class="steer-knob" id="knob"></div></div>
     <div class="stick-base" id="stickBase"><div class="stick-knob" id="stickKnob"></div></div>
     <p id="steerHint">◀ sturen ▶</p>

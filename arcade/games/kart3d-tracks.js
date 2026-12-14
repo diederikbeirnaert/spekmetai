@@ -1,4 +1,4 @@
-// De 12 circuits van Pannenrace 3D en de 3 bekers. Puur data + geometrie (geen three.js), zodat het ook in Node te testen is.
+// De 16 circuits van Pannenrace 3D en de 4 bekers. Puur data + geometrie (geen three.js), zodat het ook in Node te testen is.
 //
 // Een circuit:
 //   scale    optioneel: x en z schalen (niet de hoogte)
@@ -7,6 +7,7 @@
 //   fall     [[u0, u1]]  stukken zonder randen (bruggen, richels): naast de weg val je naar beneden
 //   gaps     [[u0, u1]]  hier ontbreekt de weg: springen via de schans ervoor
 //   tunnels  [[u0, u1]]  tunnelbogen over de weg (decor)
+//   fords    [[u0, u1]]  ondiep water over de weg: trager en het spat, tenzij je een boost hebt
 //   boosts   [[u, lat]]  nitropads (lat = zijwaartse positie, 0 = midden)
 //   ramps    [[u, lat?, breedte?]]  schansen: je vliegt; druk DRIFT in de lucht voor een trick en een extra boost bij de landing
 //   items    [u]         rijen itemdozen
@@ -182,12 +183,73 @@ export const TRACKS = {
     hazards: [{ kind: 'stomp', u: 6.4, lat: -4.5 }, { kind: 'stomp', u: 6.55, lat: 4.5, phase: 1 }, { kind: 'pillar', u: 8.5, lat: 0, r: 2.4 },
       { kind: 'roller', u: 18.5, period: 3, r: 2.2 }],
   },
+
+  // ---------- Golfbeker (water) ----------
+  melkhaven: {
+    scale: 0.85,
+    name: 'Ontbijthaven', emoji: '⚓', theme: 'harbor', grip: 8,
+    pts: [[0, -200, 0], [150, -210, 0], [260, -150, 0], [280, -40, 3], [280, 80, 5], [200, 150, 5], [80, 130, 3], [20, 60, 0],
+      [-60, 20, 0], [-100, 100, 0], [-60, 200, 4], [-160, 250, 6], [-260, 190, 4], [-280, 60, 0], [-250, -80, 0], [-150, -180, 0]],
+    fall: [[2.6, 6.4], [10.2, 12.6]],
+    gaps: [[11.45, 11.58]],
+    fords: [[8.3, 8.75]],
+    boosts: [[0.6, 0], [4.5, 0], [9.4, -3], [13.6, 3]],
+    ramps: [[11.36]],
+    items: [1.6, 7.2, 10.0, 14.4],
+    slow: [],
+    hazards: [{ kind: 'roller', u: 14.9, period: 3.2, r: 2.4 }, { kind: 'pillar', u: 7.45, lat: -4, r: 2 }, { kind: 'pillar', u: 7.85, lat: 4, r: 2 }],
+  },
+  koffierivier: {
+    scale: 0.85,
+    name: 'Koffierivier', emoji: '🛶', theme: 'river', grip: 8,
+    pts: [[0, -220, 0], [170, -230, 0], [290, -170, 0], [300, -60, 4], [230, 10, 6], [120, -10, 4], [20, 40, 0], [-30, 140, 0],
+      [60, 220, 0], [200, 200, 4], [300, 260, 8], [220, 340, 10], [60, 330, 6], [-100, 300, 0], [-220, 220, 0], [-300, 100, 0],
+      [-260, -40, 0], [-280, -160, 0], [-150, -230, 0]],
+    fall: [[3.6, 5.6], [10.6, 12.6]],
+    gaps: [[11.93, 12.01]],
+    fords: [[7.3, 7.8], [15.4, 15.9]],
+    boosts: [[0.6, 0], [9.5, 0], [13.6, -3], [17.5, 3]],
+    ramps: [[11.885], [16.6]],
+    items: [2.0, 6.6, 10.2, 14.4, 18.0],
+    slow: [[8.4, 4, 4], [14.8, -4, 4]],
+    hazards: [{ kind: 'roller', u: 2.6, period: 3, r: 2.2 }, { kind: 'pillar', u: 6.3, lat: 0, r: 2.6 }],
+  },
+  kokoslagune: {
+    scale: 0.8,
+    name: 'Kokoslagune', emoji: '🥥', theme: 'lagoon', grip: 7,
+    pts: [[0, -240, 0], [160, -250, 0], [280, -190, 2], [330, -80, 3], [300, 40, 2], [200, 90, 0], [100, 60, 0], [30, 140, 3],
+      [80, 240, 3], [200, 280, 0], [300, 350, 2], [200, 430, 3], [40, 400, 0], [-80, 330, 0], [-180, 380, 3], [-300, 320, 3],
+      [-320, 180, 0], [-240, 80, 0], [-300, -40, 2], [-260, -170, 2], [-140, -240, 0]],
+    fall: [[1.7, 4.6], [6.5, 8.6], [9.6, 11.7], [13.6, 15.6], [17.6, 19.6]],
+    gaps: [[7.45, 7.6]],
+    boosts: [[0.6, 0], [3.2, 0], [10.6, 0], [15.0, 0], [18.6, 0]],
+    ramps: [[7.36], [12.6]],
+    items: [1.2, 5.4, 9.2, 13.0, 17.0],
+    slow: [[5.6, 4, 5], [12.0, -4, 5], [16.5, 4, 5]],
+    hazards: [{ kind: 'roller', u: 16.8, period: 3.2, r: 2.2 }, { kind: 'pillar', u: 0.3, lat: 4, r: 2 }, { kind: 'pillar', u: 20.4, lat: -4, r: 2 }],
+  },
+  ontbijtzwembad: {
+    scale: 0.8,
+    name: 'Ontbijtzwembad', emoji: '🛟', theme: 'waterpark', grip: 8,
+    pts: [[0, -200, 0], [150, -210, 0], [250, -140, 0], [260, -30, 6], [200, 60, 12], [90, 80, 18], [-10, 30, 22], [-60, -60, 20],
+      [-160, -70, 14], [-230, 0, 8], [-200, 110, 2], [-100, 170, 0], [20, 180, 0], [140, 230, 0], [250, 300, 0], [180, 380, 0],
+      [20, 360, 0], [-130, 330, 0], [-260, 280, 0], [-330, 150, 0], [-320, -30, 0], [-260, -150, 0], [-130, -200, 0]],
+    fall: [[4.5, 10.0]],
+    tunnels: [[8.2, 8.9]],
+    fords: [[11.4, 12.0], [15.3, 15.8], [19.5, 20.0]],
+    boosts: [[0.6, 0], [7.5, 0], [8.6, 0], [9.5, 0], [17.0, -3]],
+    ramps: [[13.0], [21.0]],
+    items: [2.0, 6.6, 12.6, 16.5, 20.6],
+    slow: [],
+    hazards: [{ kind: 'roller', u: 14.2, period: 2.8, r: 2.4 }, { kind: 'roller', u: 18.2, period: 3.2, phase: 1.5, r: 2.4 }],
+  },
 };
 
 export const CUPS = [
   { id: 'eierbeker', name: 'Eierbeker', emoji: '🥚', tracks: ['pannenkoekpark', 'kippenren', 'ijskast', 'koffiekust'] },
   { id: 'spekbeker', name: 'Spekbeker', emoji: '🥓', tracks: ['spekcanyon', 'siroopmoeras', 'broodroostervulkaan', 'grotekeuken'] },
   { id: 'goudenpanbeker', name: 'Gouden Pan-beker', emoji: '🏆', tracks: ['croissantstad', 'slagroomhemel', 'kaasberg', 'goudenpan'] },
+  { id: 'golfbeker', name: 'Golfbeker', emoji: '🌊', tracks: ['melkhaven', 'koffierivier', 'kokoslagune', 'ontbijtzwembad'] },
 ];
 
 // ---------- Geometrie ----------
@@ -237,6 +299,7 @@ export function buildTrack(def) {
       fall: (def.fall || []).some((r) => inRange(p.u % n, r)),
       gap: (def.gaps || []).some((r) => inRange(p.u % n, r)),
       tunnel: (def.tunnels || []).some((r) => inRange(p.u % n, r)),
+      ford: (def.fords || []).some((r) => inRange(p.u % n, r)),
     };
   });
   // Een gat heeft altijd open randen

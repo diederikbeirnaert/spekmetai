@@ -250,7 +250,7 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
 
 | Game | Spelers | Wat |
 |---|---|---|
-| 🏎️ **Pannenrace 3D** | 1–4 (split-screen) + CPU's tot 8 karts | Kartracen in 3D: 12 circuits in 3 bekers, je eigen kart en personage, driften, schansen, nitropads, obstakels en afgronden. Items: 🥓 spekturbo, 🥚 ei, 🍅 tomatenraket, 🧈 botervlek, 🌶️ hete peper |
+| 🏎️ **Pannenrace 3D** | 1–4 (split-screen) + CPU's tot 8 karts | Kartracen in 3D: 16 circuits in 4 bekers (ook over water), je eigen kart en personage, driften, schansen, nitropads, obstakels en afgronden. 11 items |
 | 🏁 **Pannenrace Classic** | 1–8 | Kartracen van bovenaf, het hele circuit op één scherm. 3 circuits |
 | 🍳 **Pan-Sumo** | 1–8 | Duw iedereen uit de pan; de pan wordt steeds kleiner |
 | 🥓 **Spekslierten** | 1–8 | Laat een spekspoor achter en raak niets |
@@ -262,6 +262,7 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
   - 🥚 Eierbeker: Pannenkoekpark, Kippenren, IJskastcircuit, Koffiekust
   - 🥓 Spekbeker: Spekcanyon, Siroopmoeras, Broodroostervulkaan, Grote Keuken
   - 🏆 Gouden Pan-beker: Croissantstad, Slagroomhemel, Kaasberg, Gouden Pan GP
+  - 🌊 Golfbeker: Ontbijthaven, Koffierivier, Kokoslagune, Ontbijtzwembad (bruggen over het water, doorwaadplaatsen, sprongen)
 - **Garage** (🏎️ Mijn kart op de gsm; voor toetsenbordspelers: klik op hun naam op de tv): kies uit 12 personages
   (licht, middel, zwaar), 6 karts, 5 soorten banden en een kleur. Samen bepalen ze topsnelheid, acceleratie,
   gewicht, wendbaarheid, grip, offroad en mini-turbo.
@@ -269,6 +270,15 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
   geeft zelf gas, en op de gsm kan je duim gewoon van GAS naar DRIFT schuiven. De vonken worden blauw, oranje en paars;
   laat los voor een mini-turbo. Naar binnen sturen = krappere bocht en sneller opladen.
   Bijna stilstaand is DRIFT remmen en achteruitrijden.
+- **Items** (uit de itemdozen; wie achteraan rijdt, krijgt betere):
+  🥓 spekturbo (ook 3×), 🥚 ei (ook 3×), 🍅 tomatenraket (zoekt de kart voor je), 🧈 botervlek, 🎁 nep-pakketje,
+  🌶️ hete peper (onkwetsbaar), 🍯 honingpot (iedereen voor je plakt), 🧇 wafelschild (houdt één treffer tegen),
+  ☕ koffieraket (enkel achteraan: 5 s supersnel, de game stuurt voor je, je vliegt over gaten en blaast iedereen omver).
+  **Tik** ITEM (kort) = altijd vooruit gooien. **Houd ITEM vast** (langer dan 0,4 s; de gsm
+  trilt en de knop toont ⤺) = het item hangt achter je kart en houdt een treffer van achteren tegen. **Laat los** = achteruit
+  gooien. Turbo, peper, honing, schild en koffieraket werken meteen bij het indrukken.
+- **CPU's** rijden zich zelf los (achteruit en er omheen); lukt dat niet, dan zet de spatel ze terug op de weg.
+- **Achteruit kijken**: houd 👀 ingedrukt op de gsm (toetsenbord: rechtse Shift of X).
 - **Schansen**: druk DRIFT in de lucht voor een trick en een boost bij de landing. **Nitropads** geven vanzelf een boost.
 - **Pas op voor**: rollende eieren, keien en kaaswielen, broodroosters die de weg platdrukken, stroop en modder,
   en bruggen zonder rand. Wie valt, wordt door de spatel teruggezet.
@@ -276,11 +286,20 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
 Alleen spelen kan altijd: **CPU-tegenstanders** vullen aan (aan/uit en niveau in het menu). Zonder gsm speel je
 met het toetsenbord, met twee tegelijk: pijltjes (+ spatie, shift, enter) en ZQSD (+ E, R, A), standaard op een
 AZERTY-toetsenbord. Met **⌨️ Toetsen** (of **T**) stel je zelf de toetsen in.
+**Sturen met de gyroscoop**: kies op de gsm *Sturen: 📱 Kantelen* en houd de gsm vast als een stuur.
+Gsm's geven de bewegingssensor enkel vrij via https: scan daarvoor de tweede QR-code op de tv (https, poort 8443)
+en aanvaard eenmalig de waarschuwing over het certificaat (iPhone: *Toon details → bezoek website*,
+Android: *Geavanceerd → doorgaan*). Het certificaat maakt de server zelf aan, in `.arcade-cert/`.
+
+**Vindt de gsm de Mac niet?** Zelfde wifi (geen gastnetwerk, dat houdt toestellen vaak uit elkaar), en laat in
+de macOS-firewall inkomende verbindingen voor `node` toe. Lukt de QR-code niet, probeer dan het `.local`-adres
+dat op de tv staat.
+
 **Esc** stopt een spel, **K** opent het klassement, **1–5** kiest een game.
 
 ### Bekers, leagues en scoreborden
 
-- **Bekers** (bij de races): Eierbeker, Spekbeker en de Grote Ontbijtbeker. Punten per race (15, 12, 10, …), podium en trofeeën.
+- **Bekers** (bij de races): Eierbeker, Spekbeker, Gouden Pan-beker en Golfbeker. Punten per race (15, 12, 10, …), podium en trofeeën.
 - **League**: elke speler (per gsm) heeft een rating die stijgt of daalt na elk spel, ook tegen CPU's.
   Leagues: 🥚 Rauw Ei → 🐣 Zachtgekookt → 🍳 Spiegelei → 🧈 Omelet → 🏅 Gouden Pan → 👑 Spekmeester, met promotie en degradatie.
 - **Records**: snelste ronde en racetijd per circuit, hoogste scores in de minigames (top 5).

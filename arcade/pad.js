@@ -4,6 +4,22 @@ import { connect, esc } from './net.js';
 import { cleanKart, garageHtml, garageClick, charOf, bodyOf } from './garage.js';
 
 const $ = (s) => document.querySelector(s);
+
+// Overstap van http naar https (voor kantelen): naam, emoji, kart en id komen mee in de #hash.
+// De hash gaat niet naar de server en wordt meteen weer weggehaald.
+(() => {
+  const m = location.hash.match(/^#m=(.+)$/);
+  if (!m) return;
+  try {
+    const d = JSON.parse(decodeURIComponent(m[1]));
+    if (/^[a-z0-9]{4,24}$/i.test(d.id || '')) localStorage.setItem('arcade.id', d.id);
+    if (d.name) localStorage.setItem('arcade.name', String(d.name).slice(0, 14));
+    if (d.emoji) localStorage.setItem('arcade.emoji', String(d.emoji).slice(0, 8));
+    if (d.kart) localStorage.setItem('arcade.kart', JSON.stringify(d.kart));
+  } catch {}
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+
 const EMOJIS = ['🍳', '🥓', '🥚', '🧇', '🥞', '🥐', '🍅', '🍄', '🧀', '🥑', '🌭', '🐷', '🐔', '🤖', '👾', '🦄', '🐸', '🦊'];
 
 const store = {
@@ -22,7 +38,8 @@ let phase = 'setup';
 let me = { name: store.name, emoji: store.emoji, color: '#ffb703', kart: store.kart };
 let editing = false;
 let inGarage = false;
-let layout = { controls: 'race', a: 'GAS', b: 'REM', c: 'ITEM' };
+let layout = { controls: 'race', a: 'GAS', b: 'REM', c: 'ITEM', look: false };
+let httpsPort = null; // poort van de https-server (van de relay), voor de overstap naar kantelen
 
 // ---------- Schermen ----------
 function show(id) {
@@ -158,6 +175,8 @@ function start() {
         return render();
       }
       if (m.t === 'joined') {
+        httpsPort = m.httpsPort || null;
+        paintSteer();
         status(m.host ? '' : 'Wachten op het grote scherm…');
         hello();
         return render();
@@ -171,7 +190,7 @@ function start() {
       if (m.t === 'phase') {
         status('');
         phase = m.phase;
-        if (phase === 'game') inGarage = false;
+        if (phase === 'game') { inGarage = false; gyro.needCal = true; }
         if (phase === 'results') {
           $('#resultText').textContent = m.place ? `Je werd ${m.place}e!` + (m.place === 1 ? ' 🏆' : '') : 'Gedaan!';
           $('#resultSub').textContent = m.text || '';
@@ -218,8 +237,9 @@ function applyLayout(m) {
   set('#cBtn', m.c);
   $('#btns').dataset.b = m.b ? '1' : '0';
   $('#btns').dataset.c = m.c ? '1' : '0';
-  $('#steerHint').textContent = m.controls === 'stick' ? 'joystick' : '◀ sturen ▶';
+  $('#lookBtn').classList.toggle('hidden', !(m.look && m.controls === 'race'));
   paintItem(null);
+  updateGyroUi();
 }
 
 function resetInput() {
@@ -229,6 +249,9 @@ function resetInput() {
   $('#stickBase').classList.remove('on');
   document.querySelectorAll('.pbtn').forEach((b) => b.classList.remove('down'));
   held.clear();
+  releaseHolds();
+  gyro.x = 0;
+  updateGyroUi();
 }
 
 const capture = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch {} };
@@ -239,6 +262,7 @@ let steerId = null;
 let ox = 0, oy = 0;
 const RANGE = 70;
 steer.addEventListener('pointerdown', (e) => {
+  if (gyroActive()) return; // kantelen stuurt: het vlak doet dan niets
   steerId = e.pointerId;
   ox = e.clientX; oy = e.clientY;
   capture(steer, e);
@@ -323,16 +347,170 @@ function paintItem(item) {
   b.classList.toggle('empty', isItem && !item);
   b.innerHTML = `<span>${esc(item || (isItem ? '·' : layout.c || ''))}</span>`;
 }
-$('#cBtn').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  const el = $('#cBtn');
-  if (layout.c === 'ITEM' && el.classList.contains('empty')) return;
-  net?.send({ t: 'press', k: 'c' });
-  navigator.vibrate?.(30);
-  el.classList.add('down');
-  setTimeout(() => el.classList.remove('down'), 120);
-  if (layout.c === 'ITEM') paintItem(null);
+// Knop C (item) en 👀 (achteruit kijken): 'c'/'l' bij indrukken, 'c-up'/'l-up' bij loslaten.
+// Het item-bericht van de tv is de waarheid: de knop stuurt altijd, ook als hij leeg lijkt.
+// (Item kort tikken = vooruit gooien, vasthouden = achter je kart, loslaten = achteruit gooien.)
+// De gsm meet zelf hoe lang je drukt (ms bij 'c-up'): zo maakt wifi-vertraging van een tik geen 'vasthouden'.
+const HOLD_MS = 400; // zelfde grens als in de race
+const THROWABLE = ['🥚', '🍅', '🧈', '🎁'];
+const ups = new Map(); // knop-element -> pointerId zolang ingedrukt
+const downAt = new Map(); // knop-element -> tijdstip van indrukken
+let backTimer = 0;
+function pressHold(el, key) {
+  const off = (e) => {
+    if (ups.get(el) !== e.pointerId) return;
+    ups.delete(el);
+    el.classList.remove('down', 'back');
+    if (key === 'c') clearTimeout(backTimer);
+    const ms = Math.round(performance.now() - (downAt.get(el) ?? performance.now()));
+    net?.send({ t: 'press', k: `${key}-up`, ms });
+  };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation(); // niet ook het stuurvlak eronder
+    if (ups.has(el)) return;
+    capture(el, e);
+    ups.set(el, e.pointerId);
+    el.classList.add('down');
+    downAt.set(el, performance.now());
+    navigator.vibrate?.(key === 'c' ? 30 : 10);
+    net?.send({ t: 'press', k: key });
+    // Lang genoeg vast met iets om te gooien: tril, en de knop toont ⤺ (loslaten = achteruit)
+    if (key === 'c') {
+      clearTimeout(backTimer);
+      backTimer = setTimeout(() => {
+        if (!ups.has(el) || !THROWABLE.some((t) => el.textContent.includes(t))) return;
+        el.classList.add('back');
+        navigator.vibrate?.([20, 40, 20]);
+      }, HOLD_MS);
+    }
+  });
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+}
+pressHold($('#cBtn'), 'c');
+pressHold($('#lookBtn'), 'l');
+function releaseHolds() {
+  for (const [el, id] of ups) el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: id }));
+}
+
+// ---------- Sturen door te kantelen (gyroscoop) ----------
+// accelerationIncludingGravity in toestel-assen (x rechts, y omhoog in staande stand) draaien we naar de assen van
+// het scherm met θ = de schermhoek. Rechtop gehouden wijst "up" naar boven; draai je de gsm als een stuur over een hoek φ,
+// dan is (right, up) ≈ g·(−sin φ, cos φ) (Android). iOS geeft het omgekeerde teken: bij het ijken onthouden we
+// s = teken(up), dan is φ = atan2(−s·right, s·up) op beide hetzelfde. Stuur = (φ − φ0) / 30°, met 3° dode zone.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const MAX_TILT = 30, DEAD = 3;
+const gyro = { have: false, s: IOS ? -1 : 1, phi0: 0, needCal: true, x: 0, d: 0 };
+let steerMode = localStorage.getItem('arcade.steer') === 'tilt' ? 'tilt' : 'touch';
+// iOS vraagt toestemming (in een tik); andere browsers sturen gewoon gegevens, of niet.
+let motionOk = !IOS || typeof window.DeviceMotionEvent?.requestPermission !== 'function';
+let steerNote = '';
+const wrap180 = (a) => ((a + 540) % 360) - 180;
+const screenAngle = () => {
+  const a = screen.orientation?.angle ?? window.orientation ?? 0;
+  return ((+a % 360) + 360) % 360;
+};
+// Uit (x, y) van de sensor en de schermhoek: de stuurhoek in graden, en "up" (om het teken te ijken).
+export function tiltAngle(x, y, angleDeg, s) {
+  const t = (angleDeg * Math.PI) / 180;
+  const right = x * Math.cos(t) - y * Math.sin(t);
+  const up = x * Math.sin(t) + y * Math.cos(t);
+  return { phi: (Math.atan2(-s * right, s * up) * 180) / Math.PI, up };
+}
+const gyroWanted = () => steerMode === 'tilt' && layout.controls === 'race';
+const gyroActive = () => gyroWanted() && gyro.have && phase === 'game';
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x == null || g.y == null) return;
+  if (!gyro.have) { gyro.have = true; motionOk = true; steerNote = ''; updateGyroUi(); paintSteer(); }
+  if (!gyroWanted()) return;
+  const ang = screenAngle();
+  if (gyro.needCal) {
+    const { up } = tiltAngle(g.x, g.y, ang, 1);
+    if (Math.abs(up) > 1.5) gyro.s = Math.sign(up);
+    gyro.phi0 = tiltAngle(g.x, g.y, ang, gyro.s).phi;
+    gyro.needCal = false;
+  }
+  const d = wrap180(tiltAngle(g.x, g.y, ang, gyro.s).phi - gyro.phi0);
+  const mag = Math.max(0, Math.abs(d) - DEAD) / (MAX_TILT - DEAD);
+  const target = Math.sign(d) * Math.min(1, mag);
+  gyro.x += (target - gyro.x) * 0.45; // licht afvlakken
+  gyro.d = d;
+  $('#wheel').style.transform = `rotate(${Math.max(-90, Math.min(90, d))}deg)`;
+  if (!gyroActive()) return;
+  const x = Math.round(gyro.x * 100) / 100;
+  if (x !== input.x) { input.x = x; push(); }
+}
+addEventListener('devicemotion', onMotion);
+
+// Toestemming vragen (iOS): moet rechtstreeks in een tik gebeuren.
+function askMotion() {
+  const asks = [window.DeviceMotionEvent, window.DeviceOrientationEvent]
+    .filter((c) => typeof c?.requestPermission === 'function').map((c) => c.requestPermission().catch(() => 'denied'));
+  if (!asks.length) return Promise.resolve(true);
+  return Promise.all(asks).then((r) => {
+    const ok = r[0] === 'granted';
+    if (IOS) motionOk = ok;
+    return ok;
+  });
+}
+function httpsLink() {
+  if (!httpsPort) return null;
+  const carry = encodeURIComponent(JSON.stringify({ id: store.id, name: me.name || store.name, emoji: me.emoji, kart: me.kart }));
+  return `https://${location.hostname}:${httpsPort}/arcade/pad.html?c=${encodeURIComponent(code)}&steer=tilt#m=${carry}`;
+}
+function paintSteer() {
+  document.querySelectorAll('[data-steer]').forEach((b) => b.classList.toggle('on', b.dataset.steer === steerMode));
+  const el = $('#steerMsg');
+  let html = steerNote;
+  if (!html && steerMode === 'tilt' && !motionOk) html = 'Tik nog eens op <b>📱 Kantelen</b> om de bewegingssensor toe te laten.';
+  el.innerHTML = html;
+  el.classList.toggle('hidden', !html);
+}
+async function chooseSteer(mode) {
+  steerNote = '';
+  if (mode === 'tilt' && !window.isSecureContext) {
+    const link = httpsLink();
+    steerNote = link
+      ? `Kantelen werkt enkel via een beveiligde verbinding. <a href="${esc(link)}">📱 Open de https-versie</a>
+        (je gsm waarschuwt één keer voor het certificaat: iPhone "Toon details → bezoek website", Android "Geavanceerd → doorgaan").`
+      : 'Kantelen werkt enkel via https, en deze server heeft geen https. Start de server opnieuw met openssl op de Mac.';
+    return paintSteer();
+  }
+  if (mode === 'tilt' && IOS && !(await askMotion())) {
+    steerNote = 'Geen toegang tot de bewegingssensor. Op iPhone: sluit Safari helemaal af, open de pagina opnieuw en kies "Sta toe".';
+    return paintSteer();
+  }
+  if (mode === 'tilt' && !IOS) askMotion(); // sommige Android-browsers kennen requestPermission ook; de uitkomst telt niet
+  steerMode = mode;
+  localStorage.setItem('arcade.steer', mode);
+  gyro.needCal = true;
+  paintSteer();
+  updateGyroUi();
+  if (mode === 'tilt') setTimeout(() => {
+    if (steerMode === 'tilt' && !gyro.have) { steerNote = 'Nog geen gegevens van de bewegingssensor. Heeft dit toestel er een, en staan sensoren aan voor deze site?'; paintSteer(); }
+  }, 2000);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-steer]');
+  if (b) chooseSteer(b.dataset.steer);
 });
+// Stuurvlak in kantelmodus: "🎯 Midden" ijkt opnieuw; zonder sensorgegevens vraagt een tik om toestemming.
+$('#centerBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  gyro.needCal = true;
+  navigator.vibrate?.(15);
+});
+steer.addEventListener('pointerup', () => { if (gyroWanted() && !gyro.have && !motionOk) askMotion(); });
+function updateGyroUi() {
+  const mode = gyroWanted() ? (gyro.have ? 'on' : 'wait') : '';
+  document.body.dataset.gyro = mode;
+  $('#steerHint').textContent = layout.controls === 'stick' ? 'joystick'
+    : mode === 'on' ? '📱 kantel om te sturen' : mode === 'wait' ? (motionOk ? '◀ sturen ▶ (wacht op de sensor)' : 'tik hier om kantelen te starten') : '◀ sturen ▶';
+  if (mode === 'on') { steerId = null; steer.classList.remove('down'); $('#knob').style.transform = 'translateX(0)'; }
+}
 
 // Geen zoom, scroll of tekstselectie tijdens het spelen.
 const ctrl = $('#ctrl');
@@ -349,7 +527,13 @@ async function wake() { try { await navigator.wakeLock?.request('screen'); } cat
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 wake();
 
+if (params.get('steer') === 'tilt' && window.isSecureContext) { steerMode = 'tilt'; localStorage.setItem('arcade.steer', 'tilt'); }
+if (!window.isSecureContext) steerMode = 'touch'; // kantelen kan hier niet (http): de keuze toont dan de https-link
 applyLayout(layout);
+paintSteer();
 paintMe();
 paintKartBtn();
 if (code && store.name) { me.name = store.name; paintMe(); start(); } else show('setup');
+
+// Handig om te testen vanuit de console.
+window.pad = { gyro, input, get steerMode() { return steerMode; }, get layout() { return layout; }, chooseSteer };

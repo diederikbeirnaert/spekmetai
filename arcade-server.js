@@ -3,8 +3,9 @@
 // Werkt enkel met de lokale server (`node server.js`), niet op GitHub Pages.
 //
 // Protocol (JSON):
-//   host  → verbindt met /arcade-ws?role=host[&code=ABCD]  → krijgt {t:'room', code, lan}
-//   pad   → verbindt met /arcade-ws?role=pad&code=ABCD&id=… → krijgt {t:'joined'}; host krijgt {t:'join', id}
+//   host  → verbindt met /arcade-ws?role=host[&code=ABCD]  → krijgt {t:'room', code, lan, lanHttps, mdns, mdnsHttps, httpsPort, alts}
+//   pad   → verbindt met /arcade-ws?role=pad&code=ABCD&id=… → krijgt {t:'joined', httpsPort}; host krijgt {t:'join', id}
+// Dezelfde relay hangt aan de http- én de https-server (ws en wss): de kamers worden gedeeld.
 //   pad stuurt X            → host krijgt {t:'msg', id, d:X}
 //   host stuurt {to, d}     → pad `to` (of iedereen bij to:'*') krijgt d
 //   pad weg                 → host krijgt {t:'leave', id};  host weg → pads krijgen {t:'hostgone'}
@@ -98,7 +99,13 @@ function sweep(code) {
   if (!room.host && room.pads.size === 0) room.timer = setTimeout(() => rooms.delete(code), 30 * 60 * 1000);
 }
 
-function attach(server, getLan) {
+// getLinks() geeft de adressen voor de tv (zie server.js); een string telt als { lan }.
+function linksOf(getLinks) {
+  const l = getLinks?.();
+  return l && typeof l === 'object' ? l : { lan: l || null };
+}
+
+function attach(server, getLinks) {
   server.on('upgrade', (req, socket) => {
     const url = new URL(req.url, 'http://x');
     const key = req.headers['sec-websocket-key'];
@@ -130,7 +137,7 @@ function attach(server, getLan) {
       });
       room.host = conn;
       clearTimeout(room.timer);
-      conn.send(JSON.stringify({ t: 'room', code, lan: getLan() }));
+      conn.send(JSON.stringify({ t: 'room', code, ...linksOf(getLinks) }));
       room.pads.forEach((_, id) => conn.send(JSON.stringify({ t: 'join', id })));
       return;
     }
@@ -155,7 +162,7 @@ function attach(server, getLan) {
       room.pads.set(id, conn);
       clearTimeout(room.timer);
       old?.close();
-      conn.send(JSON.stringify({ t: 'joined', code: want, host: !!room.host?.open }));
+      conn.send(JSON.stringify({ t: 'joined', code: want, host: !!room.host?.open, httpsPort: linksOf(getLinks).httpsPort || null }));
       room.host?.send(JSON.stringify({ t: 'join', id }));
       return;
     }

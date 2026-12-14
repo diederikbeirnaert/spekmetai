@@ -19,15 +19,18 @@ const POINTS = [10, 7, 5, 4, 3, 2, 1, 0]; // klassement van de avond
 const CUP_POINTS = [15, 12, 10, 8, 7, 6, 5, 4]; // per race in een beker
 const DIFFS = [{ value: 0, label: '🥚 Zacht' }, { value: 1, label: '🍳 Medium' }, { value: 2, label: '🔥 Hard' }];
 const MAX_PLAYERS = 8;
+// Knoppen die een game via press(id, key) krijgt: a/b/c bij indrukken, c-up bij loslaten van C (item vasthouden
+// en achteruit gooien), l/l-up voor achteruit kijken.
+const PRESS_KEYS = ['a', 'b', 'c', 'c-up', 'l', 'l-up'];
 const KBS = { kb1: { name: 'Pijltjes', emoji: '⌨️' }, kb2: { name: 'ZQSD', emoji: '🕹️' } };
 // Toetsen per fysieke plek (e.code), standaard voor een AZERTY-toetsenbord. Instelbaar via het ⌨️ Toetsen-scherm.
 const KB_ACTIONS = [
   ['left', 'Links'], ['right', 'Rechts'], ['up', 'Omhoog (gas)'], ['down', 'Omlaag (rem/drift)'],
-  ['a', 'Knop A'], ['b', 'Knop B (drift)'], ['c', 'Knop C (item)'],
+  ['a', 'Knop A'], ['b', 'Knop B (drift)'], ['c', 'Knop C (item)'], ['look', 'Achteruit kijken'],
 ];
 const KB_DEFAULTS = {
-  kb1: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', a: 'Space', b: 'ShiftLeft', c: 'Enter' },
-  kb2: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', a: 'KeyE', b: 'KeyR', c: 'KeyQ' }, // Q, D, Z, S, E, R, A op AZERTY
+  kb1: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', a: 'Space', b: 'ShiftLeft', c: 'Enter', look: 'ShiftRight' },
+  kb2: { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', a: 'KeyE', b: 'KeyR', c: 'KeyQ', look: 'KeyX' }, // Q, D, Z, S, E, R, A, X op AZERTY
 };
 const KEYS_STORE = 'arcade.keys.v1';
 let binds = loadBinds();
@@ -35,9 +38,17 @@ function loadBinds() {
   const out = structuredClone(KB_DEFAULTS);
   try {
     const saved = JSON.parse(localStorage.getItem(KEYS_STORE) || 'null');
-    if (saved) for (const id of Object.keys(out)) for (const [act] of KB_ACTIONS) {
-      const v = saved[id]?.[act];
-      if (v === null || (typeof v === 'string' && v.length < 30)) out[id][act] = v;
+    if (saved) {
+      for (const id of Object.keys(out)) for (const [act] of KB_ACTIONS) {
+        const v = saved[id]?.[act];
+        if (v === null || (typeof v === 'string' && v.length < 30)) out[id][act] = v;
+      }
+      // Nieuwe acties (bv. achteruit kijken) krijgen hun standaardtoets, tenzij die al voor iets anders dient.
+      for (const id of Object.keys(out)) for (const [act] of KB_ACTIONS) {
+        if (saved[id]?.[act] !== undefined || !out[id][act]) continue;
+        const taken = Object.entries(out).some(([i, m]) => KB_ACTIONS.some(([a]) => (i !== id || a !== act) && m[a] === out[id][act]));
+        if (taken) out[id][act] = null;
+      }
     }
   } catch {}
   return out;
@@ -109,7 +120,8 @@ function optsFor(g) {
   (g.options || []).forEach((o) => {
     if (cup && o.key === 'track') return;
     const v = sel.opts[g.id]?.[o.key];
-    out.push({ ...o, value: o.choices.some((c) => c.value === v) ? v : o.choices[0].value });
+    const has = (x) => o.choices.some((c) => c.value === x);
+    out.push({ ...o, value: has(v) ? v : has(o.default) ? o.default : o.choices[0].value });
   });
   if (g.cpuFill) {
     out.push({ key: 'cpu', label: 'CPU-tegenstanders', choices: [{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }], value: sel.cpu });
@@ -154,7 +166,7 @@ const net = connect({
   },
   onMsg: (m) => {
     if (m.t === 'room') {
-      room = { code: m.code, lan: m.lan };
+      room = { code: m.code, lan: m.lan, lanHttps: m.lanHttps, mdns: m.mdns, mdnsHttps: m.mdnsHttps, alts: m.alts || [] };
       sessionStorage.setItem('arcade.code', m.code);
       return renderOverlay();
     }
@@ -188,7 +200,7 @@ function sendPhase(p) {
   if (phase === 'game') {
     if (!p.inGame) return send(p.id, { t: 'phase', phase: 'wait', title: `${cur.game.emoji} ${cur.game.title} is bezig`, text: 'Bij het volgende spel doe je mee. Kijk ondertussen naar de tv! 📺' });
     const g = cur.game;
-    send(p.id, { t: 'layout', controls: g.controls, a: g.buttons?.a ?? null, b: g.buttons?.b ?? null, c: g.buttons?.c ?? null });
+    send(p.id, { t: 'layout', controls: g.controls, a: g.buttons?.a ?? null, b: g.buttons?.b ?? null, c: g.buttons?.c ?? null, look: !!g.buttons?.look });
     return send(p.id, { t: 'phase', phase: 'game' });
   }
   const r = last?.results.find((x) => x.id === p.id);
@@ -249,7 +261,7 @@ function handle(id, d) {
     p.input.x = c(d.x); p.input.y = c(d.y);
     p.input.a = d.a ? 1 : 0; p.input.b = d.b ? 1 : 0;
   } else if (d.t === 'press') {
-    if (phase === 'game' && p.inGame && ['a', 'b', 'c'].includes(d.k)) cur.inst.press?.(id, d.k);
+    if (phase === 'game' && p.inGame && PRESS_KEYS.includes(d.k)) cur.inst.press?.(id, d.k, { ms: Number.isFinite(d.ms) ? d.ms : undefined });
   } else if (d.t === 'kart') {
     p.kart = cleanKart(d.kart);
     if (phase !== 'game') renderOverlay();
@@ -376,7 +388,22 @@ function toLobby() {
 }
 
 // ---------- Overlay: menu, klassement en uitslag ----------
-const padUrl = () => `${room.lan || location.origin}/arcade/pad.html?c=${room.code}`;
+const padUrl = (base = room.lan || location.origin) => `${base}/arcade/pad.html?c=${room.code}`;
+const gyroUrl = () => (room.lanHttps ? `${padUrl(room.lanHttps)}&steer=tilt` : null);
+function joinHelp() {
+  const alt = [room.mdns, ...(room.alts || [])].filter(Boolean).map((u) => `<b>${esc(padUrl(u).replace(/^http:\/\//, ''))}</b>`);
+  return `<p class="join-alt">${alt.length ? `Of tik over: ${alt.join(' of ')}` : ''}</p>
+    <p class="join-help"><b>Lukt het niet?</b> Zelfde wifi als deze Mac (geen gastnetwerk: dat houdt toestellen vaak uit elkaar,
+    ‘client isolation’). macOS-firewall: sta ‘node’ inkomende verbindingen toe. Of tik het adres hierboven over.</p>`;
+}
+function gyroCard() {
+  const url = gyroUrl();
+  if (!url) return '';
+  return `<div class="join-gyro"><div class="qr qr-small" id="qr2"></div><div>
+    <b>📱 Met gyroscoop (https)</b><span class="join-url">${esc(url.replace(/^https:\/\//, ''))}</span>
+    <small>Kantelen om te sturen. Je gsm waarschuwt één keer voor het certificaat: iPhone "Toon details → bezoek website",
+    Android "Geavanceerd → doorgaan".</small></div></div>`;
+}
 const leagueBadge = (rating) => {
   const l = stats.leagueOf(rating);
   return `<span class="lg" style="--lc:${l.color}">${l.emoji} ${esc(l.name)}</span>`;
@@ -402,6 +429,7 @@ function renderMenu(el) {
         <div class="qr" id="qr"></div>
         <p class="join-url">${esc(room.code ? padUrl() : 'Verbinden…')}</p>
         <div class="join-code">${esc(room.code)}</div>
+        ${room.code ? joinHelp() + gyroCard() : ''}
         <div class="players small">
           ${list.map((p) => {
             const pr = stats.profile(p.id);
@@ -445,6 +473,7 @@ function renderMenu(el) {
   $('#fsBtn').onclick = fullscreen;
   $('#keysBtn').onclick = openKeys;
   if (room.code) drawQr(padUrl());
+  if (room.code && gyroUrl()) drawQr(gyroUrl(), '#qr2');
 }
 
 function renderResults(el) {
@@ -581,20 +610,24 @@ garageEl.addEventListener('click', (e) => {
   renderOverlay();
 });
 
-function drawQr(text) {
+function drawQr(text, target = '#qr') {
   const draw = () => {
     const qr = window.qrcode(0, 'M');
     qr.addData(text);
     qr.make();
-    const el = $('#qr');
+    const el = $(target);
     if (el) el.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 1, scalable: true });
   };
   if (window.qrcode) return draw();
-  const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
-  s.onload = draw;
-  document.head.appendChild(s);
+  qrLib ||= new Promise((ok) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+    s.onload = ok;
+    document.head.appendChild(s);
+  });
+  qrLib.then(draw);
 }
+let qrLib = null;
 
 function showNoServer() {
   const el = $('#overlay');
@@ -612,8 +645,9 @@ const fullscreen = () => {
 // ---------- Toetsenbord ----------
 // Twee spelers op één toetsenbord, per fysieke toets (e.code), standaard AZERTY:
 // ⌨️ pijltjes + spatie, ⇧ links, enter en 🕹️ ZQSD + E, R, A. Alles instelbaar via ⌨️ Toetsen (T).
-// Races: omhoog = gas (input.a), omlaag of B = rem/drift (input.b, plus press 'b'), A of C = item (press 'c').
-// Andere games: omhoog/omlaag = y, knoppen A/B/C = a/b/c.
+// Races: omhoog = gas (input.a), omlaag of B = rem/drift (input.b, plus press 'b'), A of C = item (press 'c' bij
+// indrukken, 'c-up' bij loslaten: kort = vooruit gooien, vasthouden = achter de kart, loslaten = achteruit gooien),
+// achteruit kijken = press 'l' / 'l-up'. Andere games: omhoog/omlaag = y, knoppen A/B/C = a/b/c.
 const keys = new Set(); // ingedrukte e.codes
 const isRace = () => (cur?.game.controls || 'race') === 'race';
 const held = (code) => !!code && keys.has(code);
@@ -634,20 +668,32 @@ function kbInput() {
     }
   }
 }
+const kbUps = new Map(); // ingedrukte toets (e.code) -> { id, key: 'c-up' | 'l-up', token } voor bij het loslaten
 function kbPress(code) {
   if (phase !== 'game') return false;
   const hit = boundTo(code);
   if (!hit || !players.get(hit.id)?.inGame) return false;
-  const btn = isRace() ? { up: 'a', down: 'b', b: 'b', a: 'c', c: 'c' }[hit.act] : { a: 'a', b: 'b', c: 'c' }[hit.act];
-  if (btn) cur.inst.press?.(hit.id, btn);
+  const btn = isRace() ? { up: 'a', down: 'b', b: 'b', a: 'c', c: 'c', look: 'l' }[hit.act] : { a: 'a', b: 'b', c: 'c' }[hit.act];
+  if (btn) {
+    cur.inst.press?.(hit.id, btn);
+    if (btn === 'c' || btn === 'l') kbUps.set(code, { id: hit.id, key: `${btn}-up`, token: cur.token, t0: performance.now() });
+  }
   return true; // ook sturen telt als gebruikt: dan geen menutoetsen
+}
+// Toets los (of het venster verliest de focus): stuur de bijhorende '-up', zolang hetzelfde spel nog loopt.
+function kbRelease(code) {
+  const up = kbUps.get(code);
+  if (!up) return;
+  kbUps.delete(code);
+  if (phase === 'game' && cur?.token === up.token && players.get(up.id)?.inGame) cur.inst.press?.(up.id, up.key, { ms: performance.now() - up.t0 });
 }
 const kbd = (code) => `<kbd>${esc(keyLabel(code))}</kbd>`;
 function kbHint() {
   const [p1, p2] = [binds.kb1, binds.kb2];
   const dirs = (m) => [m.up, m.left, m.down, m.right].map(kbd).join('');
   return `Toetsenbord: ${KBS.kb1.emoji} ${dirs(p1)} + ${kbd(p1.a)} ${kbd(p1.b)} ${kbd(p1.c)}, of ${KBS.kb2.emoji} ${dirs(p2)} + ${kbd(p2.a)} ${kbd(p2.b)} ${kbd(p2.c)}
-    (knoppen A, B, C). In races: omhoog gas, omlaag of B drift/rem, A of C item.
+    (knoppen A, B, C). In races: omhoog gas, omlaag of B drift/rem, A of C item (vasthouden = achter je kart, loslaten = achteruit gooien),
+    ${kbd(p1.look)} / ${kbd(p2.look)} achteruit kijken.
     ${kbd('KeyT')} toetsen wijzigen, <kbd>Esc</kbd> stopt een spel.`;
 }
 
@@ -756,8 +802,17 @@ addEventListener('keydown', (e) => {
     if (d && phase === 'lobby' && GAMES[+d[1] - 1]) pick(GAMES[+d[1] - 1].id);
   }
 });
-addEventListener('keyup', (e) => { keys.delete(e.code || e.key); kbInput(); });
-addEventListener('blur', () => { keys.clear(); kbInput(); });
+addEventListener('keyup', (e) => {
+  const code = e.code || e.key;
+  keys.delete(code);
+  kbInput();
+  kbRelease(code);
+});
+addEventListener('blur', () => {
+  keys.clear();
+  kbInput();
+  [...kbUps.keys()].forEach(kbRelease);
+});
 
 // ---------- Tekenen ----------
 const canvas = $('#game');
@@ -800,7 +855,7 @@ renderOverlay();
 // Handig om te testen vanuit de console.
 window.arcade = {
   players, get phase() { return phase; }, get cur() { return cur; }, startGame, pick, setOpt, toLobby, stats, openGarage, closeGarage,
-  openKeys, closeKeys, get binds() { return binds; },
+  openKeys, closeKeys, get binds() { return binds; }, get room() { return room; }, renderOverlay,
   // Test: beëindig het lopende spel meteen met de huidige volgorde.
   endNow: () => phase === 'game' && finish({ results: cur.racers.map((r, i) => ({ id: r.id, place: i + 1, value: 'test' })) }),
 };

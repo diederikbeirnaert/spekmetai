@@ -241,6 +241,11 @@ body[data-controls="stick"] .steer-track { display: none; }
 .btns[data-b="0"] { grid-template-columns: 1fr; grid-template-areas: "item" "gas"; }
 .btns[data-b="0"][data-c="0"] { grid-template-rows: 1fr; grid-template-areas: "gas"; }
 .item:not(.empty) { font-size: 2.4rem; }
+/* Item vastgehouden: het hangt achter je kart, loslaten = achteruit gooien */
+.item { position: relative; }
+.item.back { background: #4361ee; box-shadow: 0 0 0 4px #fff inset; }
+.item.back::after { content: '⤺'; position: absolute; top: -.2rem; right: .1rem; font-size: 1.6rem; color: #fff; font-weight: 900; }
+.k3-item.trail { border-color: #4361ee; box-shadow: 0 0 0 3px #4361ee; }
 .item span { pointer-events: none; }
 
 /* ---------- Tv: hub, uitslag en klassement ---------- */
@@ -535,3 +540,47 @@ body.tv .overlay > * { margin: auto 0; }
 .tvk-key.none { background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .55); box-shadow: none; }
 .tvk-key.listen { background: var(--yolk); border-color: var(--yolk-deep); animation: tvkBlink 1s ease-in-out infinite; }
 @keyframes tvkBlink { 50% { filter: brightness(1.15); transform: scale(1.04); } }
+
+/* Tv: meedoen-kaart met alternatieve adressen, hulp en https (gyroscoop) */
+.join-alt { font-size: clamp(.75rem, .9vw, .95rem); font-weight: 700; color: var(--muted); margin: .5em 0 0; word-break: break-all; }
+.join-alt b { color: var(--ink); }
+.join-help { font-size: clamp(.7rem, .8vw, .85rem); color: var(--muted); line-height: 1.35; margin: .5em 0 0; text-align: left; }
+.join-help b { color: var(--bacon); }
+.join-gyro {
+  display: flex; gap: 12px; align-items: center; text-align: left; margin-top: .8em; padding: 10px;
+  background: #fff; border: 2px dashed #f3e6cf; border-radius: 16px;
+}
+.join-gyro > div:last-child { min-width: 0; }
+.join-gyro b { display: block; font-family: var(--font-title); font-weight: 600; font-size: 1.05rem; }
+.join-gyro .join-url { display: block; margin: 2px 0; font-size: clamp(.7rem, .85vw, .9rem); }
+.join-gyro small { display: block; color: var(--muted); font-weight: 700; font-size: .75rem; line-height: 1.3; }
+.qr.qr-small { flex: none; width: min(120px, 12vh); padding: 4px; border-radius: 10px; margin: 0; }
+
+/* ---------- Gsm: sturen door te kantelen, achteruit kijken ---------- */
+.steer-row .chips { margin-top: 2px; }
+.steer-msg { margin: 8px 0 0; padding: 10px 12px; border-radius: 14px; background: #ffe8a3; font-weight: 700; font-size: .9rem; line-height: 1.35; }
+.steer-msg a { color: var(--bacon); font-weight: 800; }
+.look-btn {
+  position: absolute; top: 10px; right: 10px; z-index: 2; width: 58px; height: 58px; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, .16); font-size: 1.7rem; touch-action: none; box-shadow: 0 4px 0 rgba(0, 0, 0, .3);
+}
+.look-btn.down { background: var(--yolk); transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.center-btn {
+  display: none; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2;
+  border: 0; border-radius: 999px; padding: 8px 16px; background: rgba(255, 255, 255, .16); color: #fff;
+  font-family: var(--font-title); font-weight: 600; font-size: 1rem; touch-action: none; white-space: nowrap;
+}
+.center-btn:active { background: var(--yolk); color: var(--ink); }
+.wheel { display: none; width: min(46%, 170px); aspect-ratio: 1; transition: transform .05s linear; }
+.wheel-rim {
+  position: relative; width: 100%; height: 100%; border-radius: 50%;
+  border: 12px solid var(--me); box-shadow: 0 6px 0 rgba(0, 0, 0, .3), inset 0 0 0 4px rgba(0, 0, 0, .15);
+}
+.wheel-rim i { position: absolute; left: 50%; top: 50%; width: 100%; height: 12px; background: var(--me); transform: translate(-50%, -50%); }
+.wheel-rim b { position: absolute; left: 50%; top: -12px; width: 12px; height: 22px; margin-left: -6px; background: #fff; border-radius: 4px; }
+.wheel-rim::before { content: ''; position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; border-radius: 50%; background: var(--me); transform: translate(-50%, -50%); box-shadow: inset 0 0 0 5px rgba(0, 0, 0, .18); }
+.wheel-rim::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 50%; background: var(--me); transform: translateX(-50%); }
+body[data-gyro="on"] .wheel, body[data-gyro="on"] .center-btn { display: block; }
+body[data-gyro="on"] .steer-track { display: none; }
+body[data-gyro="on"] .steer { border-style: solid; border-color: rgba(255, 255, 255, .08); }
+body[data-gyro="wait"] #steerHint { opacity: .9; color: var(--yolk); }

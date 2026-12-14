@@ -1528,4 +1528,406 @@ const waterpark = {
   },
 };
 
-export const THEMES = { park, canyon, ice, beach, farm, swamp, volcano, kitchen, city, sky, cheese, grandprix, harbor, river, lagoon, waterpark };
+// ======================================================================
+// Hulp voor de actiebeker
+// ======================================================================
+// Gestreepte kegel/cilinder uit taartpunten (voor tenten, daken, parasols)
+const slicesCone = (r, h, n, colors, p, k = 'l') => Array.from({ length: n }, (_, i) => I(new THREE.ConeGeometry(r, h, 1, 1, false, (i * TAU) / n, TAU / n), colors[i % colors.length], p, null, null, k));
+const slicesCyl = (r, h, n, colors, p, k = 'l') => Array.from({ length: n }, (_, i) => I(new THREE.CylinderGeometry(r, r, h, 1, 1, true, (i * TAU) / n, TAU / n), colors[i % colors.length], p, null, null, k));
+// Puntjes die steeds rond de camera hangen en vallen (hagel). Eén tegel herhaalt zich in x, y en z,
+// zodat het verschuiven naadloos is; werkt per camera, dus ook in split-screen.
+function fallingCloud(api, { n = 320, W = 60, H = 40, v = 18, wind = 6, colors, size = 7, tex }) {
+  const pos = [], col = [], c = new THREE.Color();
+  const base = Array.from({ length: n }, () => [api.rng() * W, api.rng() * H, api.rng() * W, colors[(api.rng() * colors.length) | 0]]);
+  for (const dx of [0, W]) for (const dy of [0, H, 2 * H]) for (const dz of [0, W]) for (const [x, y, z, k] of base) {
+    pos.push(x + dx, y + dy, z + dz); c.set(k); col.push(c.r, c.g, c.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, map: tex, alphaTest: 0.5 }));
+  pts.frustumCulled = false; pts.matrixAutoUpdate = false; pts.matrixWorldAutoUpdate = false;
+  pts.onBeforeRender = (r, s, cam) => {
+    const e = cam.matrixWorld.elements, t = now(), sx = (t * wind) % W;
+    pts.matrixWorld.makeTranslation(Math.floor((e[12] - sx) / W) * W + sx - W / 2, e[13] - 1.5 * H - ((t * v) % H), Math.floor(e[14] / W) * W - W / 2);
+  };
+  return pts;
+}
+const canvasTex = (w, h, paint) => {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
+
+// ======================================================================
+// 17. Ontbijtfabriek: lopende banden, buizen en schoorstenen
+// ======================================================================
+const STEEL = 0xa0a6b2, HAZ = 0xffcc00;
+const factory = {
+  sky: 0x8a8f96, fog: 0x9a9aa0, fogNear: 60, fogFar: 380,
+  hemi: [0xfff4e0, 0x50545a, 1.4], sun: [0xffe8c0, 1.2],
+  ground: '#8a8e94', ground2: '#7a7e84', road: '#3c3f46', curb: ['#ffcc00', '#1a1a1a'],
+  deck: 0x5a5e66, pillar: 0xd9a400, tunnel: 0x6a6e76, night: false,
+  // Traanplaat met gele lijnen
+  groundPaint: (g, w, h) => {
+    g.fillStyle = '#8a8e94'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#9ea2a8';
+    for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) { g.save(); g.translate(x + 4, y + 4); g.rotate(0.7); g.fillRect(-4, -1.5, 8, 3); g.restore(); }
+    g.fillStyle = '#6a6e74';
+    for (let i = 0; i <= 2; i++) { g.fillRect((i * w) / 2 - 2, 0, 4, h); g.fillRect(0, (i * h) / 2 - 2, w, 4); }
+    g.fillStyle = '#d9a400'; g.fillRect(w / 4 - 5, 0, 10, h);
+  },
+  // Geel-zwarte veiligheidsbarrière
+  wall: () => bake([
+    I(box(7.8, 1.1, 0.9), HAZ, [0, 0.75, 0]), I(box(7.8, 0.2, 1.1), 0x3a3e46, [0, 0.1, 0]),
+    ...[-3, -1.8, -0.6, 0.6, 1.8, 3].flatMap((x) => [I(box(0.35, 1.05, 0.05), 0x1a1a1a, [x, 0.75, 0.46], null, [0, 0, 0.6]), I(box(0.35, 1.05, 0.05), 0x1a1a1a, [x, 0.75, -0.46], null, [0, 0, 0.6])]),
+  ]),
+  props: () => [
+    // Buizen met bocht, flenzen en een kraanwiel
+    prop(3, [I(cylX(0.9, 10, 10), STEEL, [0, 2.4, 0], null, null, 's'), I(box(0.4, 2.4, 1.6), 0x5a5e66, [-4, 1.2, 0]), I(box(0.4, 2.4, 1.6), 0x5a5e66, [3.5, 1.2, 0]),
+      I(tor(1.6, 0.9, PI / 2, 8, 6), STEEL, [5, 4, 0], null, [0, 0, -PI / 2], 's'), I(cyl(0.9, 0.9, 6, 10), STEEL, [6.6, 7, 0], null, null, 's'),
+      I(cylX(1.1, 0.4, 10), 0x6a6e76, [-1.5, 2.4, 0]), I(cyl(1.1, 1.1, 0.4, 10), 0x6a6e76, [6.6, 8.5, 0]), I(tor(0.7, 0.12, TAU, 4, 10), 0xd62828, [1.5, 2.4, 1.3])]),
+    // Schoorsteen met stoom
+    prop(2, [I(cyl(1.6, 2, 18, 10), 0x8a4a3a, [0, 9, 0]), I(cyl(1.65, 1.65, 1.2, 10), 0xffffff, [0, 15.5, 0]), I(cyl(1.62, 1.62, 1.2, 10), 0xd62828, [0, 16.7, 0]),
+      I(sph(2, 8), 0xe8e8ec, [0, 19.6, 0], null, null, 't'), I(sph(2.8, 8), 0xdcdce2, [0.8, 22.4, 0.4], null, null, 't'), I(sph(3.6, 8), 0xd0d0d8, [2, 26, 1], null, null, 't')]),
+    // Toasterpers
+    prop(2, [I(box(5, 4, 3.5), STEEL, [0, 2, 0], null, null, 's'), I(box(3.6, 0.2, 0.7), 0xff7a1a, [0, 4.05, -0.7], null, null, 'g'), I(box(3.6, 0.2, 0.7), 0xff7a1a, [0, 4.05, 0.7], null, null, 'g'),
+      I(box(1.6, 2, 0.4), 0xd9a25f, [-0.8, 4.6, -0.7]), I(box(1.6, 2, 0.4), 0xc98a4a, [0.8, 4.4, 0.7]),
+      I(box(0.4, 8, 0.4), HAZ, [-3, 4, 0]), I(box(0.4, 8, 0.4), HAZ, [3, 4, 0]), I(box(6.4, 0.6, 0.6), HAZ, [0, 8, 0]),
+      I(cyl(0.35, 0.35, 2, 8), STEEL, [0, 6.8, 0], null, null, 's'), I(box(4, 0.4, 2.4), 0x3a3e46, [0, 5.9, 0])]),
+    // Eierkratten op een pallet en een gevarenvat
+    prop(3, [I(box(6, 0.3, 3), 0x9c6b3d, [0, 0.15, 0]), I(box(2.8, 1.4, 2.8), 0x9c6b3d, [-1.5, 1, 0]), I(box(2.8, 1.4, 2.8), 0x8b5a2b, [1.5, 1, 0]),
+      ...[[-2.2, -0.7], [-0.8, -0.7], [-2.2, 0.7], [-0.8, 0.7], [0.8, 0], [2.2, 0]].map(([x, z]) => I(sph(0.55, 7), 0xfff3dc, [x, 1.9, z], [1, 1.25, 1])),
+      I(cyl(0.9, 0.9, 2.2, 10), HAZ, [4.4, 1.1, 1]), I(cyl(0.92, 0.92, 0.4, 10), 0x1a1a1a, [4.4, 1.4, 1])]),
+    // Tank met meter en zwaailicht
+    prop(2, [I(cyl(2.5, 2.5, 6, 12), STEEL, [0, 4, 0], null, null, 's'), I(half(2.5, 12), STEEL, [0, 7, 0], [1, 0.5, 1], null, 's'),
+      ...[[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].map(([x, z]) => I(box(0.3, 1.2, 0.3), 0x5a5e66, [x, 0.6, z])),
+      I(cylZ(0.6, 0.15, 10), 0x7ed957, [0, 4.5, 2.5], null, null, 'g'), I(oct(0.45), 0xff7a1a, [0, 8.4, 0], null, null, 'g')]),
+  ],
+  // Eierkraakmachine: portaalkraan met een reuzenei boven een pan, gevoed door een graansilo
+  landmark: () => {
+    const items = [
+      I(box(30, 1, 22), 0x4a4e56, [0, 0.5, 0]), I(box(30.2, 0.4, 0.4), HAZ, [0, 1.1, 11]), I(box(30.2, 0.4, 0.4), HAZ, [0, 1.1, -11]),
+      ...[[-12, -8], [12, -8], [-12, 8], [12, 8]].map(([x, z]) => I(box(1.5, 30, 1.5), HAZ, [x, 15, z])),
+      I(box(26, 1.5, 1.5), HAZ, [0, 30, -8]), I(box(26, 1.5, 1.5), HAZ, [0, 30, 8]), I(box(1.5, 1.5, 17.5), HAZ, [0, 30, 0]),
+      I(cyl(0.8, 0.8, 6, 8), STEEL, [0, 26.5, 0], null, null, 's'),
+      I(sph(6, 16), 0xfff3dc, [0, 17, 0], [1, 1.3, 1], null, 's'),
+      I(box(1.2, 10, 1.2), HAZ, [-6.8, 19, 0], null, [0, 0, -0.25]), I(box(1.2, 10, 1.2), HAZ, [6.8, 19, 0], null, [0, 0, 0.25]),
+      I(box(2.5, 1, 1.4), 0x3a3e46, [-5.6, 14, 0]), I(box(2.5, 1, 1.4), 0x3a3e46, [5.6, 14, 0]),
+      ...Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * TAU; return I(box(2.3, 0.18, 0.18), 0x5a4030, [Math.cos(a) * 6.0, 17.5 + (i % 2 ? 0.3 : -0.3), Math.sin(a) * 6.0], null, [0, -(a + PI / 2), i % 2 ? 0.45 : -0.45]); }),
+      I(cyl(10, 9, 2, 24), 0x2b2d42, [0, 2, 0], null, null, 's'), I(cyl(6, 6.3, 0.4, 20), 0xfffdf6, [0, 3.2, 0]), I(half(2.2, 12), 0xffb703, [0, 3.3, 0], [1, 0.6, 1], null, 's'),
+      I(box(5, 4, 4), 0x5a5e66, [11, 3, 7]), I(box(3.6, 1.6, 0.1), 0x3ee8ff, [11, 3.8, 9.05], null, null, 'g'),
+      ...[[-12, -8], [12, -8], [-12, 8], [12, 8]].map(([x, z]) => I(oct(0.7), 0xff7a1a, [x, 31.4, z], null, null, 'g')),
+      I(cyl(5, 5, 24, 12), 0xffffff, [-22, 12, -4]), I(cyl(5.05, 5.05, 6, 12), 0xd62828, [-22, 13, -4]), I(half(5, 12), 0xd9a25f, [-22, 24, -4], [1, 0.6, 1]),
+      I(cylX(0.8, 12, 8), STEEL, [-15, 26, -4], null, null, 's'),
+    ];
+    return group(bakeMesh(items));
+  },
+  // Lopende banden met eieren en toast, verre fabriekshallen met schoorstenen
+  extras: (scene, api) => {
+    const belts = [], beltItems = [];
+    for (const s of spots(api, 30, 40, 150, 50)) {
+      if (belts.length >= 7) break;
+      const a = api.rng() * PI, c = Math.cos(a), sn = Math.sin(a), L = 36;
+      if (api.distTo(s.x + c * 20, s.z + sn * 20) < 30 || api.distTo(s.x - c * 20, s.z - sn * 20) < 30) continue;
+      belts.push({ x: s.x, z: s.z, a, c, s: sn, n: 9 });
+      beltItems.push(...tf([
+        I(box(L, 0.9, 3), 0x4a4e56, [0, 1.1, 0]), I(box(L, 0.12, 2.6), 0x1f1f24, [0, 1.6, 0]),
+        I(box(L, 0.25, 0.2), HAZ, [0, 1.65, 1.5]), I(box(L, 0.25, 0.2), HAZ, [0, 1.65, -1.5]),
+        ...[-16, -8, 0, 8, 16].flatMap((x) => [I(box(0.3, 0.7, 0.3), 0x3a3e46, [x, 0.35, 1.2]), I(box(0.3, 0.7, 0.3), 0x3a3e46, [x, 0.35, -1.2])]),
+        I(box(3, 3, 3.4), STEEL, [-L / 2 - 1.5, 2.5, 0], null, null, 's'), I(box(3, 2, 3.4), 0x3a3e46, [L / 2 + 1.5, 1, 0]),
+      ], [s.x, 0, s.z], [0, -a, 0]));
+    }
+    if (belts.length) {
+      scene.add(bakeMesh(beltItems));
+      const n = belts.length * 5;
+      const egg = bake([I(sph(0.7, 8), 0xfff3dc, [0, 0.9, 0], [1, 1.3, 1], null, 's')]);
+      const toastB = bake([I(box(1.4, 1.6, 0.4), 0xd9a25f, [0, 0.8, 0]), I(box(1.5, 1.7, 0.36), 0x8a5a2b, [0, 0.8, 0])]);
+      const eggs = new THREE.InstancedMesh(egg.geometry, egg.material, n), toasts = new THREE.InstancedMesh(toastB.geometry, toastB.material, n);
+      eggs.frustumCulled = toasts.frustumCulled = false;
+      let last = -1;
+      const upd = () => {
+        const t = now();
+        if (Math.abs(t - last) < 0.005) return;
+        last = t;
+        let ie = 0, it = 0;
+        for (const b of belts) for (let k = 0; k < b.n; k++) {
+          const L = b.n * 4, s = ((t * 2.2 + k * 4) % L) - L / 2;
+          _m.compose(_p.set(b.x + b.c * s, 1.66, b.z + b.s * s), _q.setFromEuler(_e.set(0, -b.a, 0)), _s.set(1, 1, 1));
+          if (k % 2) toasts.setMatrixAt(it++, _m); else eggs.setMatrixAt(ie++, _m);
+        }
+        eggs.count = ie; toasts.count = it;
+        eggs.instanceMatrix.needsUpdate = toasts.instanceMatrix.needsUpdate = true;
+      };
+      upd();
+      eggs.onBeforeRender = upd; toasts.onBeforeRender = upd;
+      scene.add(eggs, toasts);
+    }
+    // Verre hallen met zaagtanddaken
+    const hall = bake([I(box(1, 1, 1), 0x7a7e84, [0, 0.5, 0]), ...[-0.33, 0, 0.33].map((x) => I(prism(0.2, 1), 0x9ea2a8, [0, 1.1, x], [1, 1, 0.95], [0, PI / 2, 0]))]);
+    const far = spots(api, 26, 180, 380, 60);
+    scene.add(instanced(hall, far.map((s) => ({ x: s.x, z: s.z, ry: api.rng() * PI, sx: 40 + api.rng() * 40, sy: 18 + api.rng() * 14, sz: 30 + api.rng() * 30 }))));
+    const chim = bake([I(cyl(1, 1.3, 30, 8), 0x8a4a3a, [0, 15, 0]), I(cyl(1.05, 1.05, 2, 8), 0xffffff, [0, 27, 0]), I(sph(3, 7), 0xd0d0d8, [0, 32, 0], null, null, 't'), I(sph(4, 7), 0xc8c8d0, [2, 37, 1], null, null, 't')]);
+    scene.add(instanced(chim, far.filter((_, i) => i % 2 === 0).map((s) => ({ x: s.x + 20, z: s.z + 10, k: 1 + api.rng() * 0.6 }))));
+  },
+};
+
+// ======================================================================
+// 18. Pannenkoekkermis: kermis in de schemering
+// ======================================================================
+const BULB = [0xffe066, 0xff6fa8, 0x3ee8ff, 0x7ed957];
+const carousel = () => [
+  I(cyl(7, 7.4, 0.8, 16), 0xb5179e, [0, 0.4, 0]), I(cyl(6.6, 6.6, 0.1, 16), 0xffe8c0, [0, 0.85, 0]), I(cyl(0.7, 0.7, 8, 8), 0xffd166, [0, 4.5, 0], null, null, 's'),
+  ...slicesCone(8.5, 3.5, 16, [0xe63946, 0xfff3dc], [0, 10.2, 0]), I(cyl(8.6, 8.6, 1, 16), 0xffd166, [0, 8, 0]),
+  ...around(16, 8.7, (x, z, i) => [I(oct(0.3), BULB[i % 4], [x, 7.7, z], null, null, 'g')]),
+  ...around(8, 5.2, (x, z, i, a) => [I(cyl(0.08, 0.08, 7, 4), 0xffd166, [x, 4.4, z], null, null, 's'),
+    i % 2 ? I(sph(0.9, 8), 0xfff3dc, [x, 2.4 + (i % 4) * 0.3, z], [1.1, 1.35, 1.1]) : I(box(1.8, 1.9, 0.5), 0xd9a25f, [x, 2.5 + (i % 4) * 0.3, z], null, [0, -a, 0])]),
+  I(cone(0.8, 1.6, 8), 0xffd166, [0, 12.6, 0]),
+];
+const kermis = {
+  sky: 0x4a3470, fog: 0x5a3a6a, fogNear: 80, fogFar: 450,
+  hemi: [0xffc8a0, 0x4a3a60, 1.35], sun: [0xff9a6a, 1.0],
+  ground: '#7f7c56', ground2: '#8c7a54', road: '#4a4a5a', curb: ['#ff4fd8', '#ffe066'],
+  deck: 0x5a4a6a, pillar: 0xffd166, tunnel: 0xb5179e, night: true,
+  // Gestreept kermishek met lampjes
+  wall: () => bake([
+    ...Array.from({ length: 8 }, (_, i) => I(box(0.9, 1.6, 0.15), i % 2 ? 0xfff3dc : 0xe63946, [-3.5 + i, 0.8, 0])),
+    I(box(8, 0.15, 0.25), 0xffd166, [0, 1.65, 0]),
+    ...[-3, -1, 1, 3].map((x, i) => I(oct(0.2), BULB[i], [x, 1.85, 0], null, null, 'g')),
+  ]),
+  props: () => [
+    // Gestreepte tent met vlaggetje
+    prop(3, [...slicesCyl(5, 4, 8, [0xe63946, 0xfff3dc], [0, 2, 0]), ...slicesCone(5.8, 4, 8, [0xfff3dc, 0xe63946], [0, 6, 0]),
+      I(cyl(0.06, 0.06, 2, 4), 0xffffff, [0, 8.6, 0]), I(box(1, 0.6, 0.05), 0xffd166, [0.5, 9.3, 0]), I(box(2, 3, 0.1), 0x2a1a30, [0, 1.5, 4.85]),
+      ...around(8, 5.85, (x, z, i) => [I(oct(0.22), BULB[i % 4], [x, 4, z], null, null, 'g')])]),
+    // Suikerspinkraam
+    prop(3, [I(box(3, 1.6, 1.8), 0xff8fab, [0, 1.3, 0]), I(cylZ(0.4, 2, 8), 0x2b2d42, [-0.9, 0.4, 0]), I(cylZ(0.4, 2, 8), 0x2b2d42, [0.9, 0.4, 0]),
+      I(cyl(0.06, 0.06, 2.6, 4), 0xffffff, [0, 3.4, 0]), ...slicesCone(2.2, 0.8, 8, [0xff6fa8, 0xffffff], [0, 4.9, 0]),
+      ...[-0.9, 0, 0.9].flatMap((x) => [I(cyl(0.04, 0.04, 0.8, 3), 0xffffff, [x, 2.5, 0.5]), I(sph(0.55, 8), 0xffc8dd, [x, 3.1, 0.5])])]),
+    // Lampjessnoer tussen twee palen
+    prop(4, [I(cyl(0.12, 0.15, 6.5, 5), 0x3a2a40, [-6.5, 3.25, 0]), I(cyl(0.12, 0.15, 6.5, 5), 0x3a2a40, [6.5, 3.25, 0]),
+      ...Array.from({ length: 11 }, (_, i) => { const x = -6 + i * 1.2; return I(oct(0.25), BULB[i % 4], [x, 6.2 - 1.3 * (1 - (x / 6.5) ** 2), 0], null, null, 'g'); })]),
+    // Schietkraam met luifel en prijzen
+    prop(2, [I(box(5, 3.2, 0.3), 0x3a2a50, [0, 1.6, -1.4]), I(box(5, 1.1, 0.6), 0xffd166, [0, 0.55, 1.2]),
+      ...[-2, -1, 0, 1, 2].map((x, i) => I(box(1, 0.15, 1.8), i % 2 ? 0xfff3dc : 0x3a86ff, [x, 3.3, 0.6], null, [0.3, 0, 0])),
+      ...[[-1.2, 0], [0, 0], [1.2, 0], [-0.6, 1], [0.6, 1], [0, 2]].map(([x, y], i) => I(cyl(0.3, 0.3, 0.9, 6), BULB[i % 4], [x, 1.6 + y * 0.9, -1], null, null, 'g')),
+      ...[-2.2, -1.1, 0, 1.1, 2.2].map((x, i) => I(oct(0.18), BULB[(i + 1) % 4], [x, 3.55, 1.5], null, null, 'g'))]),
+    // Lantaarn met ballonnen
+    prop(2, [I(cyl(0.12, 0.15, 5, 5), 0x3a2a40, [0, 2.5, 0]), I(sph(0.5, 8), 0xfff0b0, [0, 5.2, 0], null, null, 'g'),
+      ...[[0.8, 7, 0.2, 0xe63946], [-0.6, 7.6, -0.3, 0x3a86ff], [0.1, 8.2, 0.6, 0xffd166]].flatMap(([x, y, z, c]) => [I(sph(0.6, 8), c, [x, y, z], [1, 1.2, 1], null, 's'),
+        I(cyl(0.02, 0.02, y - 5.4, 3), 0xffffff, [x / 2, (y + 5) / 2 - 0.4, z / 2])])]),
+  ],
+  // Reuzenrad met koffiekopjes als gondels en een pannenkoekennaaf
+  landmark: () => {
+    const R = 18, NG = 12;
+    const frame = bakeMesh([
+      ...[-3, 3].flatMap((z) => [I(box(1, 25, 1), 0xffd166, [3.5, 12, z], null, [0, 0, 0.284]), I(box(1, 25, 1), 0xffd166, [-3.5, 12, z], null, [0, 0, -0.284])]),
+      I(cylZ(1.2, 7.5, 10), 0x3a2a40, [0, 24, 0]), I(box(18, 0.8, 9), 0xb5179e, [0, 0.4, 0]),
+      I(box(4, 3, 3), 0xe63946, [0, 1.5, 6]), I(box(3, 0.8, 0.1), 0xffe066, [0, 2.4, 7.55], null, null, 'g'),
+    ]);
+    const wheel = bakeMesh([
+      ...[-1.2, 1.2].flatMap((z) => [I(tor(R, 0.45, TAU, 5, 40), 0xfff3dc, [0, 0, z]),
+        ...Array.from({ length: NG }, (_, i) => { const a = (i / NG) * TAU; return I(box(R, 0.3, 0.3), 0xffd166, [Math.cos(a) * R / 2, Math.sin(a) * R / 2, z], null, [0, 0, a]); })]),
+      ...[0, 1, 2].map((k) => I(cylZ(3.2 - k * 0.2, 0.7, 16), k % 2 ? 0xd9a25f : 0xe3b06d, [0, 0, -0.8 + k * 0.75])), I(box(1.2, 0.5, 1.2), 0xffe08a, [0, 0, 1.6], null, [PI / 2, 0, 0.4]),
+      ...Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU; return I(oct(0.4), BULB[i % 4], [Math.cos(a) * (R + 0.6), Math.sin(a) * (R + 0.6), 0], null, null, 'g'); }),
+    ]);
+    wheel.position.set(0, 24, 0);
+    const cup = bake([I(box(0.15, 1.6, 0.15), 0xdddddd, [0, -0.8, 0]), I(cyl(1.6, 1.2, 2, 10), 0xffffff, [0, -2.6, 0], null, null, 's'),
+      I(tor(0.6, 0.15, TAU, 4, 8), 0xffffff, [1.7, -2.6, 0]), I(cyl(1.45, 1.45, 0.1, 10), 0x5b3a29, [0, -1.65, 0])]);
+    const cups = new THREE.InstancedMesh(cup.geometry, cup.material, NG);
+    for (let i = 0; i < NG; i++) cups.setColorAt(i, _c.set([0xff6fa8, 0xffe066, 0x7ed957, 0x3ee8ff][i % 4]));
+    cups.frustumCulled = false;
+    let last = -1;
+    const spin = () => {
+      const t = now();
+      if (Math.abs(t - last) < 0.005) return;
+      last = t;
+      const r = t * 0.12;
+      wheel.rotation.z = r;
+      for (let i = 0; i < NG; i++) {
+        const a = r + (i / NG) * TAU;
+        _m.makeTranslation(Math.cos(a) * R, 24 + Math.sin(a) * R, 0);
+        cups.setMatrixAt(i, _m);
+      }
+      cups.instanceMatrix.needsUpdate = true;
+    };
+    spin();
+    wheel.onBeforeRender = spin; cups.onBeforeRender = spin;
+    return group(frame, wheel, cups);
+  },
+  // Draaiende draaimolens en een paar sterren
+  extras: (scene, api) => {
+    const b = bake(carousel());
+    spots(api, 3, 45, 150, 90).forEach((s, i) => {
+      const m = new THREE.Mesh(b.geometry, b.material);
+      m.position.set(s.x, 0, s.z);
+      m.onBeforeRender = () => { m.rotation.y = now() * 0.5 + i; };
+      scene.add(m);
+    });
+    scene.add(stars(api, 150, 0xffe8d0));
+  },
+};
+
+// ======================================================================
+// 19. Hagelslagstorm: noodweer met chocoladehagel en bliksem
+// ======================================================================
+const storm = {
+  sky: 0x3b3550, fog: 0x4a4560, fogNear: 50, fogFar: 330,
+  hemi: [0x9a90b8, 0x2a2530, 1.1], sun: [0xc8c0e0, 0.9],
+  ground: '#4a5a3a', ground2: '#3e4c32', road: '#3a3a44', curb: ['#f4a261', '#2b2d42'],
+  deck: 0x5a4a3a, pillar: 0x6a6a70, tunnel: 0x5a5048, night: false,
+  // Houten stormscherm met zandzakken
+  wall: () => bake([
+    I(box(0.3, 2.2, 0.3), 0x4a3a2a, [-3.6, 1.1, 0]), I(box(0.3, 2.2, 0.3), 0x4a3a2a, [0, 1.1, 0]), I(box(0.3, 2.2, 0.3), 0x4a3a2a, [3.6, 1.1, 0]),
+    I(box(7.8, 0.5, 0.2), 0x6b5440, [0, 1.1, 0.2]), I(box(7.8, 0.5, 0.2), 0x5a4532, [0, 1.75, 0.2]), I(box(4, 0.25, 0.15), 0x4a3a2a, [-1.8, 1.3, 0.35], null, [0, 0, 0.4]),
+    ...[-3, -1.5, 0, 1.5, 3].map((x, i) => I(ico(0.6), i % 2 ? 0xc2b280 : 0xb5a571, [x, 0.35, -0.5], [1.4, 0.6, 1])),
+  ]),
+  props: () => [
+    // Gebogen loofboom (de wind trekt de kruin opzij)
+    prop(5, [I(cyl(0.35, 0.5, 3, 6), 0x4a3a2a, [0, 1.5, 0], null, [0, 0, -0.15]), I(cyl(0.25, 0.35, 3, 6), 0x4a3a2a, [0.75, 4.2, 0], null, [0, 0, -0.45]),
+      I(sph(2.2, 8), 0x3a5a2a, [2.4, 5.8, 0], [1.6, 0.8, 1]), I(sph(1.5, 8), 0x4a6a32, [3.8, 5.2, 0.4], [1.5, 0.7, 1])]),
+    // Scheve den
+    prop(3, [I(cyl(0.3, 0.45, 6, 6), 0x4a3a2a, [0.5, 3, 0], null, [0, 0, -0.2]), I(cone(2.2, 3.6, 7), 0x2a4a32, [1.3, 4.4, 0], [1, 1, 0.8], [0, 0, -0.35]), I(cone(1.6, 3, 7), 0x325a3a, [1.8, 6.3, 0], [1, 1, 0.8], [0, 0, -0.45])]),
+    // Muurtje van zandzakken
+    prop(2, [...[-1.8, -0.6, 0.6, 1.8].map((x) => I(ico(0.65), 0xc2b280, [x, 0.4, 0], [1.4, 0.6, 1])), ...[-1.2, 0, 1.2].map((x) => I(ico(0.65), 0xb5a571, [x, 1.0, 0], [1.4, 0.6, 1])), I(ico(0.65), 0xc2b280, [-0.6, 1.6, 0], [1.4, 0.6, 1])]),
+    // Plas
+    prop(3, [I(cyl(3, 3, 0.04, 14), 0x2a2838, [0, 0.03, 0], [1, 1, 0.6], null, 's'), I(cyl(1.4, 1.4, 0.04, 10), 0x2a2838, [2.8, 0.03, 1], [1, 1, 0.7], null, 's')]),
+    // Windzak
+    prop(1, [I(cyl(0.1, 0.12, 7, 5), 0xd8d8e0, [0, 3.5, 0]), ...[0, 1, 2].map((k) => I(cylX(0.55 - k * 0.1, 1.1, 8), k % 2 ? 0xffffff : 0xf77f00, [0.6 + k * 1.1, 6.6 - k * 0.15, 0]))]),
+  ],
+  // Stenen vuurtoren op een rots, met draaiende lichtbundels
+  landmark: () => {
+    const body = bakeMesh([
+      I(rock(16), 0x4a4a52, [0, 2, 0], [1.3, 0.6, 1.2], null, 'f'), I(rock(7), 0x55555e, [12, 3, 8], null, [0.4, 0, 0], 'f'),
+      I(cyl(3.6, 5, 22, 8), 0x8a8a92, [0, 22, 0], null, null, 'f'), I(cyl(4.4, 4.6, 1, 8), 0x4a4a52, [0, 18, 0], null, null, 'f'), I(cyl(3.9, 4, 1, 8), 0x4a4a52, [0, 27, 0], null, null, 'f'),
+      I(cyl(5.5, 5.5, 0.6, 8), 0x2b2d42, [0, 33.3, 0]), I(cyl(2.8, 2.8, 3.5, 8), 0xfff3a0, [0, 35.5, 0], null, null, 'g'), I(cone(4, 3, 8), 0x2b2d42, [0, 38.8, 0]),
+      I(cyl(0.06, 0.06, 3, 3), 0x2b2d42, [0, 41.5, 0]), I(box(1.6, 0.5, 0.06), 0xf77f00, [0.8, 42.6, 0]),
+      I(box(5, 3.5, 4), 0x6a6a72, [-8, 11, 4], null, null, 'f'), I(prism(2.6, 5.4), 0x3a3a44, [-8, 14, 4]),
+    ]);
+    const b = bake([I(cone(5, 45, 12).translate(0, -22.5, 0).rotateZ(PI / 2), 0xfff3a0), I(cone(5, 45, 12).translate(0, -22.5, 0).rotateZ(-PI / 2), 0xfff3a0)]);
+    const beam = new THREE.Mesh(b.geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    beam.position.y = 35.5;
+    beam.onBeforeRender = () => { beam.rotation.y = now() * 0.9; };
+    return group(body, beam);
+  },
+  // Onweerswolken, hagelslag rond de camera en af en toe een bliksemflits
+  extras: (scene, api) => {
+    const cloud = bake(cloudItems.map((it, i) => ({ ...it, c: [0x4a4558, 0x55506a, 0x3e3a4c][i % 3] })));
+    scene.add(instanced(cloud, spots(api, 70, 0, 320, 40).map((s) => { const k = 2 + api.rng() * 2.5; return { x: s.x, y: 75 + api.rng() * 35, z: s.z, ry: api.rng() * TAU, sx: k * 1.5, sy: k * 0.6, sz: k }; })));
+    const sprinkle = canvasTex(32, 32, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(12, 2, 8, 28, 4); g.fill(); });
+    const hail = fallingCloud(api, { colors: [0x3b2314, 0x5a3a22, 0x2a1a10, 0x6b4a2e], tex: sprinkle });
+    scene.add(hail);
+    // Bliksem: hooguit één korte dubbele flits per 6 à 10 s
+    const hemi = scene.children.find((o) => o.isHemisphereLight), sun = scene.children.find((o) => o.isDirectionalLight);
+    const h0 = hemi?.intensity ?? 1, s0 = sun?.intensity ?? 1;
+    const bg0 = scene.background?.isColor ? scene.background.clone() : null, bgF = new THREE.Color(0x8a80b0);
+    const bolts = spots(api, 3, 200, 340, 120).map((s) => {
+      const it = [];
+      let x = 0, y = 110;
+      while (y > 0) { const nx = x + (api.rng() - 0.5) * 16, ny = y - 12 - api.rng() * 6; it.push(I(box(0.8, Math.hypot(nx - x, ny - y), 0.8), 0xf4f0ff, [(x + nx) / 2, (y + ny) / 2, 0], null, [0, 0, Math.atan2(x - nx, y - ny)], 'g')); x = nx; y = ny; }
+      const m = bakeMesh(it);
+      m.position.set(s.x, 0, s.z); m.lookAt(api.tr.pts[0].x, 0, api.tr.pts[0].z); m.visible = false;
+      scene.add(m);
+      return m;
+    });
+    const base = hail.onBeforeRender;
+    hail.onBeforeRender = (r, s, cam, ...rest) => {
+      base(r, s, cam, ...rest);
+      const t = now(), cyc = Math.floor(t / 8), o = 1 + (Math.abs(Math.sin(cyc * 12.9898) * 43758.5) % 1) * 4, d = t - cyc * 8 - o;
+      const f = d > 0 && d < 0.09 ? 1 : d > 0.2 && d < 0.27 ? 0.6 : 0;
+      if (hemi) hemi.intensity = h0 * (1 + 1.4 * f);
+      if (sun) sun.intensity = s0 * (1 + 2 * f);
+      if (bg0) scene.background.copy(bg0).lerp(bgF, f * 0.6);
+      bolts.forEach((b, i) => { b.visible = f > 0 && i === cyc % bolts.length; });
+    };
+  },
+};
+
+// ======================================================================
+// 20. Melkweg: ontbijt in de ruimte
+// ======================================================================
+const space = {
+  sky: 0x060818, fog: 0x0a0e24, fogNear: 200, fogFar: 800,
+  hemi: [0x9ab0ff, 0x302838, 1.1], sun: [0xfff4e0, 1.5],
+  ground: '#d8d2b8', ground2: '#bfb89c', road: '#2a2d48', curb: ['#3ee8ff', '#1a1a3a'],
+  deck: 0x3a3e5a, pillar: 0x5a6a8a, tunnel: 0x2a2d48, night: true,
+  // Maanbodem vol kraters
+  groundPaint: (g, w, h) => {
+    g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, w, h);
+    let s = 13;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 45; i++) {
+      const x = r() * w, y = r() * h, rad = 5 + r() * 26;
+      g.fillStyle = '#bfb89c'; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+      g.strokeStyle = '#ece6cc'; g.lineWidth = 2 + rad * 0.12; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.stroke();
+      g.fillStyle = '#b0a98c'; g.beginPath(); g.arc(x + rad * 0.2, y + rad * 0.2, rad * 0.6, 0, TAU); g.fill();
+    }
+  },
+  // Energiebarrière: palen met gloeiende strepen en een doorschijnend veld
+  wall: () => bake([
+    I(box(0.4, 2.2, 0.4), 0x2a2d48, [-3.9, 1.1, 0]), I(box(0.4, 2.2, 0.4), 0x2a2d48, [3.9, 1.1, 0]),
+    I(oct(0.3), 0xff4fd8, [-3.9, 2.4, 0], null, null, 'g'), I(oct(0.3), 0xff4fd8, [3.9, 2.4, 0], null, null, 'g'),
+    I(box(7.4, 1.8, 0.05), 0x3ee8ff, [0, 1.1, 0], null, null, 't'),
+    ...[0.4, 1.1, 1.8].map((y) => I(box(7.4, 0.1, 0.14), 0x3ee8ff, [0, y, 0], null, null, 'g')),
+  ]),
+  props: () => [
+    // Krater
+    prop(4, [I(tor(4, 0.9, TAU, 5, 16), 0xe6e0c6, [0, 0, 0], [1, 1, 0.5], [PI / 2, 0, 0], 'f'), I(cyl(3.4, 3.4, 0.06, 14), 0x9a9478, [0, 0.04, 0])]),
+    prop(3, [I(rock(1.8), 0xb0aa94, [0, 1, 0], [1.3, 0.8, 1], null, 'f'), I(rock(1), 0x9a9478, [1.8, 0.5, 0.8], null, null, 'f'), I(rock(0.7), 0xc8c2aa, [-1.4, 0.4, -0.9], null, null, 'f')]),
+    // Gloeiende kristallen
+    prop(2, [I(cone(0.7, 3.5, 5), 0x3ee8ff, [0, 1.6, 0], null, [0, 0, 0.15], 'g'), I(cone(0.5, 2.4, 5), 0xb06bff, [0.9, 1.1, 0.3], null, [0.2, 0, -0.3], 'g'),
+      I(cone(0.5, 2, 5), 0x3ee8ff, [-0.8, 0.9, -0.2], null, [-0.2, 0, 0.35], 'g'), I(rock(0.9), 0x8a8470, [0, 0.3, 0], null, null, 'f')]),
+    // Schotelantenne
+    prop(1, [I(cyl(0.3, 0.5, 3, 6), 0x8a90a0, [0, 1.5, 0]), I(half(2.4, 12), 0xe8eef8, [0, 3.6, 0], [1, 0.4, 1], [PI * 0.8, 0, 0], 's'), I(cyl(0.05, 0.05, 1.6, 3), 0x8a90a0, [0, 3.9, 0.4]),
+      I(oct(0.25), 0xff3355, [0, 4.7, 0.6], null, null, 'g')]),
+    // Eiercapsule (landingsmodule) op pootjes
+    prop(1, [I(sph(1.6, 12), 0xfff3dc, [0, 2.8, 0], [1, 1.3, 1], null, 's'), I(cylZ(0.5, 0.1, 10), 0x3ee8ff, [0, 3.2, 1.55], null, null, 'g'),
+      ...around(3, 1.6, (x, z) => [I(cyl(0.08, 0.08, 2, 4), 0x8a90a0, [x, 1, z], null, [z * 0.25, 0, -x * 0.25]), I(cyl(0.35, 0.35, 0.1, 6), 0x8a90a0, [x * 1.3, 0.05, z * 1.3])]),
+      I(cone(0.9, 1, 8), 0x5a6a8a, [0, 0.9, 0])]),
+  ],
+  // Ruimtestation in de vorm van een kom cornflakes, zwevend op een trekstraal
+  landmark: () => {
+    const items = [
+      I(new THREE.SphereGeometry(14, 20, 8, 0, TAU, PI / 2, PI / 2), 0xe8eef8, [0, 22, 0], null, null, 's'),
+      I(cyl(13.6, 13.6, 0.4, 24), 0xfffdf6, [0, 21.6, 0]), I(tor(14.2, 0.55, TAU, 6, 32), 0x3ee8ff, [0, 22, 0], null, [PI / 2, 0, 0], 'g'),
+      ...Array.from({ length: 12 }, (_, i) => { const a = i * 2.4, r = 3 + (i * 7) % 9; return I(tor(1, 0.45, TAU, 5, 10), [0xff9f1c, 0xe8a92a, 0xd9774e][i % 3], [Math.cos(a) * r, 22, Math.sin(a) * r], null, [PI / 2, 0, 0]); }),
+      I(box(22, 0.8, 1.6), 0xc8ccd4, [12, 25, 0], null, [0, 0, 0.4], 's'), I(sph(2.5, 10), 0xc8ccd4, [23.5, 29.8, 0], [1.4, 0.35, 1], [0, 0, 0.4], 's'),
+      I(box(16, 0.3, 6), 0x2a4a9a, [-22, 20, 0], null, null, 's'), I(box(16.4, 0.2, 0.3), 0x8a90a0, [-22, 20.2, 0]), I(box(2, 0.6, 0.6), 0x8a90a0, [-14.5, 20, 0]),
+      I(cyl(0.12, 0.12, 8, 4), 0x8a90a0, [3, 26, -3]), I(oct(0.5), 0xff3355, [3, 30.2, -3], null, null, 'g'),
+      ...around(10, 12.4, (x, z) => [I(box(1.4, 0.8, 0.2), 0xfff3a0, [x, 14.5, z], null, [0, -(Math.atan2(z, x) + PI / 2), 0], 'g')]),
+    ];
+    const station = bakeMesh(items);
+    const beamB = bake([I(new THREE.CylinderGeometry(3, 7, 14, 14, 1, true), 0x3ee8ff, [0, 7, 0])]);
+    const beam = new THREE.Mesh(beamB.geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    station.onBeforeRender = () => { station.position.y = Math.sin(now() * 0.8) * 0.6; };
+    return group(station, beam);
+  },
+  // Sterren, sinaasappelplaneet, donutplaneet, zwevende rotsblokken en lichtjes langs de brugranden
+  extras: (scene, api) => {
+    const B = bounds(api.tr);
+    scene.add(stars(api, 900), stars(api, 150, 0x9ab0ff));
+    const orange = bakeMesh([I(sph(30, 18), 0xff8c1a, [0, 0, 0]), ...Array.from({ length: 6 }, (_, i) => I(tor(30.1, 0.5, TAU, 4, 36), 0xffc04d, [0, 0, 0], null, [0, (i * PI) / 6, 0])),
+      I(cyl(0.8, 1, 4, 6), 0x6b4a2e, [0, 31, 0]), I(box(9, 0.6, 4), 0x3f9a4f, [4, 32, 0], null, [0, 0, 0.3])]);
+    orange.position.set(B.cx + 230, 170, B.cz - 200);
+    const donut = bakeMesh([I(sph(16, 16), 0x7a5af8, [0, 0, 0]), ...tf([I(tor(30, 6, TAU, 10, 40), 0xd9a25f, [0, 0, 0], null, [PI / 2, 0, 0]),
+      I(tor(30, 6.1, TAU, 10, 40), 0xff8fab, [0, 1.8, 0], [1, 1, 0.75], [PI / 2, 0, 0]),
+      ...Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * TAU, r = 26 + (i % 3) * 4; return I(box(1.6, 0.4, 0.4), BULB[i % 4], [Math.cos(a) * r, 6.6, Math.sin(a) * r], null, [0, i, 0]); })], [0, 0, 0], [0.4, 0, 0.25])]);
+    donut.position.set(B.cx - 220, 210, B.cz + 240);
+    donut.onBeforeRender = () => { donut.rotation.y = now() * 0.05; };
+    scene.add(orange, donut);
+    const rocks = bake([I(rock(3), 0x9a9478, [0, 0, 0], [1.3, 0.8, 1], null, 'f'), I(rock(1.4), 0xb0aa94, [3, 1, 1], null, null, 'f')]);
+    scene.add(instanced(rocks, spots(api, 40, 45, 260, 30).map((s) => ({ x: s.x, y: 15 + api.rng() * 100, z: s.z, ry: api.rng() * TAU, k: 0.6 + api.rng() * 1.6 }))));
+    // Lichtjes langs de open randen
+    const lights = [];
+    api.tr.pts.forEach((p, i) => {
+      if (!p.fall || p.gap || i % 4) return;
+      for (const side of [-1, 1]) lights.push({ x: p.x + p.nx * 10.8 * side, y: p.y + 0.35, z: p.z + p.nz * 10.8 * side, c: (i / 4) % 2 ? 0x3ee8ff : 0xff4fd8 });
+    });
+    scene.add(instanced(bake([I(oct(0.35), 0xffffff, [0, 0, 0], null, null, 'g')]), lights));
+  },
+};
+
+export const THEMES = { park, canyon, ice, beach, farm, swamp, volcano, kitchen, city, sky, cheese, grandprix, harbor, river, lagoon, waterpark, factory, kermis, storm, space };

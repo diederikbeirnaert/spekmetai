@@ -250,7 +250,7 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
 
 | Game | Spelers | Wat |
 |---|---|---|
-| 🏎️ **Pannenrace 3D** | 1–4 (split-screen) + CPU's tot 8 karts | Kartracen in 3D: 16 circuits in 4 bekers (ook over water), je eigen kart en personage, driften, schansen, nitropads, obstakels en afgronden. 11 items |
+| 🏎️ **Pannenrace 3D** | 1–4 (split-screen) + CPU's tot 8 karts | Kartracen in 3D: 20 circuits in 5 bekers (water, actie, ruimte), je eigen kart en personage, driften, schansen, nitropads, obstakels en afgronden. 11 items |
 | 🏁 **Pannenrace Classic** | 1–8 | Kartracen van bovenaf, het hele circuit op één scherm. 3 circuits |
 | 🍳 **Pan-Sumo** | 1–8 | Duw iedereen uit de pan; de pan wordt steeds kleiner |
 | 🥓 **Spekslierten** | 1–8 | Laat een spekspoor achter en raak niets |
@@ -263,6 +263,12 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
   - 🥓 Spekbeker: Spekcanyon, Siroopmoeras, Broodroostervulkaan, Grote Keuken
   - 🏆 Gouden Pan-beker: Croissantstad, Slagroomhemel, Kaasberg, Gouden Pan GP
   - 🌊 Golfbeker: Ontbijthaven, Koffierivier, Kokoslagune, Ontbijtzwembad (bruggen over het water, doorwaadplaatsen, sprongen)
+  - ⚡ Actiebeker: Ontbijtfabriek (lopende banden, persen), Pannenkoekkermis (draaimolens, botsveld), Hagelslagstorm
+    (zijwind, vallende hagel), Melkweg (lage zwaartekracht, lange sprongen door ringen)
+- **Actie op elke baan**, telkens in het thema: geisers en fonteinen die je de lucht in schieten (druk DRIFT voor
+  een trick-boost), zwaaiende pollepels en kraanhaken, draaiende gardes, puddingbumpers waar je op afketst,
+  dingen die uit de lucht vallen (eieren, rotsen, kokosnoten, hagel: de rode schaduw waarschuwt je), boostringen
+  (op de weg of hoog boven een gat) en zijwind of stroming die je opzij duwt (pijlen op de weg).
 - **Garage** (🏎️ Mijn kart op de gsm; voor toetsenbordspelers: klik op hun naam op de tv): kies uit 12 personages
   (licht, middel, zwaar), 6 karts, 5 soorten banden en een kleur. Samen bepalen ze topsnelheid, acceleratie,
   gewicht, wendbaarheid, grip, offroad en mini-turbo.
@@ -299,7 +305,7 @@ dat op de tv staat.
 
 ### Bekers, leagues en scoreborden
 
-- **Bekers** (bij de races): Eierbeker, Spekbeker, Gouden Pan-beker en Golfbeker. Punten per race (15, 12, 10, …), podium en trofeeën.
+- **Bekers** (bij de races): Eierbeker, Spekbeker, Gouden Pan-beker, Golfbeker en Actiebeker. Punten per race (15, 12, 10, …), podium en trofeeën.
 - **League**: elke speler (per gsm) heeft een rating die stijgt of daalt na elk spel, ook tegen CPU's.
   Leagues: 🥚 Rauw Ei → 🐣 Zachtgekookt → 🍳 Spiegelei → 🧈 Omelet → 🏅 Gouden Pan → 👑 Spekmeester, met promotie en degradatie.
 - **Records**: snelste ronde en racetijd per circuit, hoogste scores in de minigames (top 5).

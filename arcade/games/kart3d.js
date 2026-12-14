@@ -1,6 +1,6 @@
 // Pannenrace 3D: een kartracer in 3D met een camera achter je kart.
 // 1 tot 4 spelers op één tv (split-screen), aangevuld met CPU-chefs tot 8 karts.
-// 16 circuits in 4 bekers (kart3d-tracks.js), decor per thema (kart3d-themes.js), karts en personages (kart3d-models.js),
+// 20 circuits in 5 bekers (kart3d-tracks.js), decor per thema (kart3d-themes.js), karts en personages (kart3d-models.js),
 // eigen kart samenstellen in de garage (../garage.js).
 //
 // Rijden: GAS vasthouden. DRIFT indrukken = hop; blijf DRIFT vasthouden en stuur om te driften (gas hoeft dan niet,
@@ -49,6 +49,35 @@ const ROLLER = {
   cheese: [0xffd166, 'wheel'], grandprix: [0xffd166, 'ball'], volcano: [0x3d2b1f, 'rock'], swamp: [0x7a4a1a, 'ball'], city: [0xe0a54a, 'ball'],
   sky: [0xffffff, 'ball'], park: [0xd9a25f, 'ball'],
 };
+// Actie-onderdelen per thema: kleur van de geiser, wat er uit de lucht valt, de slinger en de bumper.
+const ACTION_BASE = { jet: 0xbfe6ff, drop: ['ball', 0xffd166], swing: 0x9aa0a6, bump: 0xf15bb5, spin: 0xc0c7d1 };
+const ACTION = {
+  park: { jet: 0x7ec8e3, drop: ['ball', 0xd9a25f], bump: 0xff8fab },
+  farm: { jet: 0xffffff, drop: ['egg', 0xfffdf6], bump: 0xffd166 },
+  ice: { jet: 0xe8f7ff, drop: ['cube', 0xcfefff], bump: 0x7bdff2 },
+  beach: { jet: 0x8b5a2b, drop: ['ball', 0x6b4423] },
+  canyon: { jet: 0xffb703, drop: ['rock', 0xb5663e] },
+  swamp: { jet: 0xc77a2a, drop: ['ball', 0x7a4a1a], bump: 0x9c5a1a },
+  volcano: { jet: 0xff5a1f, drop: ['rock', 0x3d2b1f] },
+  kitchen: { jet: 0xffffff, drop: ['egg', 0xfffdf6], swing: 0xc0c7d1, bump: 0xffd6e0 },
+  city: { jet: 0x7ec8e3, drop: ['ball', 0xe0a54a], bump: 0xffb703 },
+  sky: { jet: 0xffffff, drop: ['ball', 0xffffff], bump: 0xffc8dd },
+  cheese: { jet: 0xffd166, drop: ['cube', 0xffd166], spin: 0xffd166 },
+  grandprix: { jet: 0xffd166, drop: ['ball', 0xffd166], bump: 0xffd166, spin: 0xffd166 },
+  harbor: { jet: 0xbfe6ff, drop: ['cube', 0x8b5a2b], swing: 0x2b2d42 },
+  river: { jet: 0x8b5a2b, drop: ['rock', 0x7d7d7d] },
+  lagoon: { jet: 0x9be7ff, drop: ['ball', 0x6b4423], bump: 0xffb703 },
+  waterpark: { jet: 0x9be7ff, drop: ['ball', 0xff5d8f], bump: 0xf15bb5 },
+  factory: { jet: 0xe0e0e0, drop: ['cube', 0xffb703], swing: 0xff7f11, spin: 0xff7f11 },
+  kermis: { jet: 0xff8fab, drop: ['ball', 0xff5d8f], bump: 0xff5d8f, swing: 0xffd166, spin: 0xf15bb5 },
+  storm: { jet: 0xbfe6ff, drop: ['hail', 0x4b2e1e], swing: 0x6b4423 },
+  space: { jet: 0x9b5de5, drop: ['rock', 0x8d99ae], bump: 0x00f5d4, spin: 0x00f5d4 },
+};
+const arrowTex = () => canvasTex(64, 64, (g) => {
+  g.clearRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  g.beginPath(); g.moveTo(14, 10); g.lineTo(46, 32); g.lineTo(14, 54); g.lineTo(24, 32); g.closePath(); g.fill();
+}, true);
 const SLOW_COLOR = { swamp: 0x9c5a1a, beach: 0xe9c46a, farm: 0x6b4a2b, kitchen: 0x7a3e12 };
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const CPU_CHAR = { '🧇': 'wafel', '🥞': 'pien', '🥐': 'croissant', '🍞': 'toast', '🌭': 'worst', '🧀': 'kaas', '🍄': 'champi' };
@@ -408,6 +437,7 @@ function createRace(ctx) {
   const tr = buildTrack(def);
   const P = tr.pts, N = tr.N, HALF = tr.half, WALL = tr.wall;
   const laps = +ctx.options.laps || 3;
+  const GRAVK = GRAV * (def.gravity || 1); // de ruimtebaan heeft lage zwaartekracht
   const klasse = CLASSES.find((c) => String(c.value) === String(ctx.options.klasse)) || CLASSES[1];
   const MAX = klasse.max;
   const diff = ctx.difficulty ?? 1;
@@ -569,6 +599,16 @@ function createRace(ctx) {
     const fm = new THREE.MeshLambertMaterial({ color: water.color ?? 0x3aa0d8, transparent: true, opacity: 0.72, ...OFF });
     scene.add(new THREE.Mesh(strip(tr, -HALF - 1.4, HALF + 1.4, 0.12, 10, (p) => p.ford && !p.gap), fm));
   }
+  // Wind, stroming of lopende band: pijlen op de weg die opzij schuiven
+  for (const sign of [1, -1]) {
+    if (!P.some((p) => p.push && Math.sign(p.push) === sign)) continue;
+    const tex = arrowTex();
+    tex.repeat.set(3 * sign, 1);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, ...OFF });
+    const m = new THREE.Mesh(strip(tr, -HALF, HALF, 0.1, 6, (p) => p.push && Math.sign(p.push) === sign), mat);
+    m.onBeforeRender = () => { tex.offset.x = -((performance.now() / 1000) * 0.9 * sign) % 1; };
+    scene.add(m);
+  }
   // Stroop/modder
   const slowMat = new THREE.MeshLambertMaterial({ color: SLOW_COLOR[def.theme] ?? 0x6b4a2b, transparent: true, opacity: 0.85, ...OFF });
   const slows = tr.slow.map((s) => {
@@ -581,6 +621,7 @@ function createRace(ctx) {
   });
   // Obstakels
   const [rCol, rShape] = ROLLER[def.theme] || [0xd1495b, 'ball'];
+  const act = { ...ACTION_BASE, ...(ACTION[def.theme] || {}) };
   const hazards = tr.hazards.map((h) => {
     const p = at(h.i, h.lat);
     const o = { ...h, x: p.x, y: p.y, z: p.z, p, r: h.r || 2, t: h.phase || 0 };
@@ -620,6 +661,102 @@ function createRace(ctx) {
       o.shadow = new THREE.Group();
       o.shadow.add(sh);
       place(h.i, h.lat, o.shadow, 0.07);
+    } else if (h.kind === 'geyser') {
+      // Geiser/fontein: borrelt even (waarschuwing) en schiet je dan de lucht in
+      o.period = h.period || 4.5; o.r = h.r || 2.4;
+      o.mesh = new THREE.Group();
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(o.r, 0.35, 8, 22), lam(0x2b2d42));
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.2;
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(o.r, 22), new THREE.MeshBasicMaterial({ color: act.jet, transparent: true, opacity: 0.85, ...OFF }));
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.12;
+      o.jet = new THREE.Mesh(new THREE.CylinderGeometry(o.r * 0.55, o.r * 0.9, 1, 14, 1, true).translate(0, 0.5, 0),
+        new THREE.MeshLambertMaterial({ color: act.jet, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
+      o.jet.scale.y = 0.01;
+      o.mesh.add(rim, pool, o.jet);
+      place(h.i, h.lat, o.mesh);
+    } else if (h.kind === 'pendulum') {
+      // Slinger: een pollepel/kraanhaak die over de weg zwaait
+      o.period = h.period || 3.4; o.len = 11; o.pivotY = 13.5;
+      const frame = new THREE.Group();
+      const beamM = lam(0x2b2d42);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 1, tr.width + 8), beamM);
+      beam.position.y = o.pivotY + 0.5;
+      frame.add(beam);
+      for (const sd of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(1, o.pivotY + 1, 1), beamM);
+        post.position.set(0, (o.pivotY + 1) / 2, sd * (HALF + 3.5));
+        frame.add(post);
+      }
+      place(h.i, 0, frame);
+      o.arm = new THREE.Group();
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, o.len, 8).translate(0, -o.len / 2, 0), lam(0x8d99ae));
+      const head = new THREE.Mesh(new THREE.SphereGeometry(1.9, 16, 12), lam(act.swing));
+      head.scale.set(1, 0.7, 1);
+      head.position.y = -o.len;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2, 1.4, 1, 16), lam(act.swing));
+      bowl.position.y = -o.len + 0.2;
+      o.arm.add(rod, head, bowl);
+      o.arm.position.y = o.pivotY;
+      o.mesh = new THREE.Group();
+      o.mesh.add(o.arm);
+      place(h.i, 0, o.mesh);
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(2, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false, ...OFF }));
+      sh.rotation.x = -Math.PI / 2;
+      o.shadow = new THREE.Group(); o.shadow.add(sh); scene.add(o.shadow);
+    } else if (h.kind === 'spinner') {
+      // Draaiende garde: een paal met twee armen die rondzwiepen
+      o.r = h.r || 4.5; o.speed = h.speed || 1.5;
+      o.mesh = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 3.2, 12), lam(0x2b2d42));
+      post.position.y = 1.6;
+      o.rot = new THREE.Group();
+      o.rot.position.y = 1.1;
+      const armM = lam(act.spin);
+      for (const sd of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(o.r, 0.5, 0.5), armM);
+        arm.position.x = sd * o.r / 2;
+        const whisk = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.12, 6, 14), armM);
+        whisk.position.set(sd * o.r, 0.4, 0);
+        o.rot.add(arm, whisk);
+      }
+      o.mesh.add(post, o.rot);
+      place(h.i, h.lat, o.mesh);
+    } else if (h.kind === 'bumper') {
+      // Puddingbumper: je kaatst er vanaf (geen spin)
+      o.r = h.r || 2.3; o.sq = 0;
+      o.mesh = new THREE.Group();
+      o.jelly = new THREE.Mesh(new THREE.CylinderGeometry(o.r * 0.75, o.r, 2.2, 18).translate(0, 1.1, 0), lam(act.bump));
+      const top = new THREE.Mesh(new THREE.SphereGeometry(o.r * 0.35, 12, 8), lam(0xe63946));
+      top.position.y = 2.4;
+      o.jelly.add(top);
+      o.mesh.add(o.jelly);
+      place(h.i, h.lat, o.mesh);
+    } else if (h.kind === 'drop') {
+      // Er valt iets uit de lucht: eerst een groeiende schaduw als waarschuwing
+      o.period = h.period || 3.2; o.r = h.r || 2.6; o.cycle = -1;
+      const [shape, col] = act.drop;
+      const geo = shape === 'cube' ? new THREE.BoxGeometry(2.6, 2.6, 2.6) : shape === 'rock' ? new THREE.DodecahedronGeometry(1.6, 0)
+        : shape === 'hail' ? new THREE.CapsuleGeometry(0.5, 2.2, 4, 8) : new THREE.SphereGeometry(1.5, 14, 10);
+      o.mesh = new THREE.Mesh(geo, lam(col, { flatShading: shape === 'rock' }));
+      if (shape === 'egg') o.mesh.scale.set(1, 1.3, 1);
+      o.mesh.visible = false;
+      scene.add(o.mesh);
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(o.r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false, ...OFF }));
+      sh.rotation.x = -Math.PI / 2;
+      o.shadow = new THREE.Group(); o.shadow.add(sh); scene.add(o.shadow);
+      o.ring = new THREE.Mesh(new THREE.RingGeometry(o.r - 0.25, o.r, 24), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.8, depthWrite: false, ...OFF }));
+      o.ring.rotation.x = -Math.PI / 2; o.ring.position.y = 0.02;
+      o.shadow.add(o.ring);
+    } else if (h.kind === 'ring') {
+      // Boostring: rij (of spring) erdoorheen
+      o.h = h.h ?? 2.6; o.r = h.r || 3;
+      o.mesh = new THREE.Group();
+      o.hoop = new THREE.Mesh(new THREE.TorusGeometry(o.r, 0.32, 10, 28), new THREE.MeshBasicMaterial({ color: 0xffd60a }));
+      o.hoop.rotation.y = Math.PI / 2; // vlak dwars op de rijrichting
+      o.hoop.position.y = o.h;
+      o.mesh.add(o.hoop);
+      place(h.i, h.lat, o.mesh);
+      o.y = o.p.y + o.h;
     } else {
       o.mesh = new THREE.Group();
       const col = new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r * 1.1, 6, 14), lam(def.theme === 'kitchen' ? 0xffffff : theme.pillar ?? 0x8d99ae));
@@ -918,16 +1055,29 @@ function createRace(ctx) {
     // (enkel het eerstvolgende obstakel, anders kiest de CPU bij twee pilaren 'ertussenin')
     let hz = null, hzD = 36;
     for (const h of hazards) {
-      if (h.kind === 'roller') continue;
+      if (h.kind === 'roller' || h.kind === 'pendulum' || h.kind === 'drop' || h.kind === 'ring') continue;
       const d = circDiff(h.i, k.seg);
       if (d > -2 && d < hzD) { hz = h; hzD = d; }
     }
-    if (hz && Math.abs(lane - hz.lat) < hz.r + 3) {
+    // Eerst: is er een rijstrook vrij langs álle vaste obstakels vlak voor je? (poortjes, botsvelden)
+    const near = hazards.filter((h) => h.kind !== 'roller' && h.kind !== 'pendulum' && h.kind !== 'drop' && h.kind !== 'ring'
+      && circDiff(h.i, k.seg) > -2 && circDiff(h.i, k.seg) < 18);
+    const clear = (L) => near.every((h) => Math.abs(L - h.lat) > h.r + 2.2);
+    let freeLane = null;
+    if (near.length > 1 && !clear(lane)) {
+      for (let L = -HALF + 2; L <= HALF - 2; L += 0.5) if (clear(L) && (freeLane == null || Math.abs(L - lane) < Math.abs(freeLane - lane))) freeLane = L;
+    }
+    if (freeLane != null) lane = freeLane;
+    else if (hz && Math.abs(lane - hz.lat) < hz.r + 3) {
       const left = hz.lat - hz.r - 4, right = hz.lat + hz.r + 4;
       lane = right > HALF - 2 ? left : left < -HALF + 2 ? right : Math.abs(lane - left) < Math.abs(lane - right) ? left : right;
     }
     // Nitropads opzoeken
     if (k.seekPads) for (const b of tr.boosts) if (ahead(k, b.i, 45)) lane = b.lat;
+    for (const h of hazards) if (h.kind === 'ring' && h.h < 3.5 && ahead(k, h.i, 30) && (k.seekPads || Math.abs(lane - h.lat) < 4)) lane = h.lat;
+    // Tegen wind of stroming in sturen
+    const pz = P[wrapI(k.seg + 3)].push;
+    if (pz) lane -= Math.sign(pz) * 2.5;
     lane = clamp(lane, -HALF + 2, HALF - 2);
     const tp = at(k.seg + look, lane);
     const diffA = wrapAngle(Math.atan2(tp.z - k.z, tp.x - k.x) - k.a);
@@ -958,7 +1108,7 @@ function createRace(ctx) {
       const backOut = -(fx * pp.nx + fz * pp.nz) * side; // > 0: achteruit gaat naar de rand
       const nearEdge = Math.abs(k.lat) > (pp.fall ? HALF - 2 : HALF + 8);
       if (!(nearEdge && backOut > 0.25)) {
-        k.revT = 0.8 + Math.random() * 0.4 + Math.min(0.5, Math.abs(diffA) * 0.25);
+        k.revT = 0.8 + Math.random() * 0.4 + Math.min(0.5, Math.abs(diffA) * 0.25); k.revEl = 0;
         k.revS = -(Math.sign(diffA) || 1);
       }
       k.revCd = 1.5 + (k.revT > 0 ? k.revT : 0); // daarna eerst even gewoon rijden
@@ -967,8 +1117,11 @@ function createRace(ctx) {
     }
     if (k.revT > 0) {
       k.revT -= dt;
+      k.revEl = (k.revEl || 0) + dt;
       endDrift(k);
-      k.ai.g = 0; k.ai.b = 0; k.ai.br = 1; k.ai.s = k.revS; // echte rem/achteruit (DRIFT zou hoppen of gas geven)
+      // Achteruit: tegensturen tot je weer recht staat (niet doordraaien), en stoppen zodra dat zo is
+      k.ai.g = 0; k.ai.b = 0; k.ai.br = 1; k.ai.s = clamp(-diffA * 2.2, -1, 1) || k.revS; // echte rem (DRIFT zou hoppen of gas geven)
+      if (k.revEl > 0.5 && Math.abs(diffA) < 0.3) k.revT = 0;
       if (!steerOnly) botItems(k, dt);
       return;
     }
@@ -1027,7 +1180,7 @@ function createRace(ctx) {
     // Aan het vallen: geen controle meer
     if (k.fallT > 0) {
       k.fallT -= dt;
-      k.vy -= GRAV * dt;
+      k.vy -= GRAVK * dt;
       k.y += k.vy * dt;
       k.x += k.vx * dt * 0.6; k.z += k.vz * dt * 0.6;
       if (!k.splashed && k.y < water.y) {
@@ -1150,6 +1303,13 @@ function createRace(ctx) {
     k.off = Math.abs(sf.lat) > HALF + 0.6;
     for (const s of slows) if ((k.x - s.x) ** 2 + (k.z - s.z) ** 2 < s.r * s.r && Math.abs(k.y - s.y) < 2) k.off = true;
     k.inFord = P[k.seg].ford && !k.air && Math.abs(sf.lat) < HALF + 2;
+    // Wind, stroming of lopende band duwt je opzij
+    const push = P[k.seg].push;
+    if (push && Math.abs(sf.lat) < HALF + 2 && k.rocket <= 0) {
+      // (verschuift je rechtstreeks: de banden zouden een duw op de snelheid meteen wegfilteren; zware karts minder)
+      const f = push * 0.4 * (k.air ? 0.6 : 1) * (0.85 + 0.15 / tn.mass);
+      k.x += P[k.seg].nx * f * dt; k.z += P[k.seg].nz * f * dt;
+    }
     if (k.inFord && Math.random() < 0.6) spark(k.x - fx * 1.6, k.y + 0.4, k.z - fz * 1.6, 0xffffff, 3, 0.4, 0.7);
     if (k.rocket > 0 && !sf.solid) sf = { ...sf, y: P[k.seg].y, solid: true }; // de koffieraket valt nooit
 
@@ -1163,7 +1323,7 @@ function createRace(ctx) {
       }
     }
     if (k.air) {
-      k.vy -= GRAV * dt;
+      k.vy -= GRAVK * dt;
       k.y += k.vy * dt;
       if (k.trickWin > 0) k.trickWin -= dt;
       if (k.trick) k.trickT += dt;
@@ -1282,6 +1442,52 @@ function createRace(ctx) {
         h.mesh.position.set(h.x, h.p.y + 1.5 + y, h.z);
         h.mesh.rotation.y = -h.p.ang;
         h.shadow.children[0].material.opacity = 0.15 + 0.4 * (1 - y / yUp);
+      } else if (h.kind === 'geyser') {
+        const c = h.t % h.period, warn = h.period - 1.7, go = h.period - 1.0;
+        h.erupt = c >= go;
+        const hgt = h.erupt ? 10 * Math.min(1, (c - go) / 0.15) * (c > h.period - 0.2 ? (h.period - c) / 0.2 : 1) : c >= warn ? 0.6 + 0.4 * Math.sin(T * 40) : 0.05;
+        h.jet.scale.y = Math.max(0.01, hgt);
+        if (c >= warn && Math.random() < 0.5) spark(h.x, h.y + 0.4, h.z, act.jet, h.erupt ? 9 : 3, 0.5, h.erupt ? 0.9 : 0.5);
+      } else if (h.kind === 'pendulum') {
+        const th = 1.05 * Math.sin((h.t / h.period) * Math.PI * 2);
+        h.arm.rotation.x = th; // zwaait dwars over de weg (lokale z = zijwaarts)
+        const lat = -Math.sin(th) * h.len, hy = h.pivotY - Math.cos(th) * h.len;
+        const p = at(h.i, lat);
+        h.hx = p.x; h.hz = p.z; h.hy = h.p.y + hy;
+        h.shadow.position.set(p.x, h.p.y + 0.06, p.z);
+        h.shadow.children[0].material.opacity = hy < 4 ? 0.35 : 0.12;
+      } else if (h.kind === 'spinner') {
+        h.ang = (h.phase || 0) + h.t * h.speed;
+        h.rot.rotation.y = h.ang;
+      } else if (h.kind === 'bumper') {
+        if (h.sq > 0) h.sq -= dt;
+        const w = h.sq > 0 ? Math.sin(h.sq * 30) * h.sq * 0.6 : 0;
+        h.jelly.scale.set(1 + w, 1 - w, 1 + w);
+      } else if (h.kind === 'drop') {
+        const cyc = Math.floor(h.t / h.period), c = h.t - cyc * h.period;
+        if (cyc !== h.cycle) {
+          h.cycle = cyc; h.hit = false;
+          const lat = (Math.random() * 2 - 1) * (HALF - 2.5) * 0.9 + (h.lat || 0) * 0.3;
+          const p = at(h.i + Math.floor((Math.random() - 0.5) * 6), clamp(lat, -HALF + 2, HALF - 2));
+          h.dx = p.x; h.dz = p.z; h.dy = p.y;
+        }
+        const fallAt = 1.5; // schaduw groeit 1.5 s, dan de klap
+        const k01 = Math.min(1, c / fallAt);
+        h.shadow.position.set(h.dx, h.dy + 0.06, h.dz);
+        h.shadow.visible = c < fallAt + 0.35;
+        h.shadow.scale.setScalar(0.3 + 0.7 * k01);
+        h.ring.material.opacity = c < fallAt ? 0.5 + 0.5 * Math.sin(T * 18) : 0;
+        h.mesh.visible = c > fallAt - 0.5 && c < fallAt + 0.5;
+        const yy = c < fallAt ? 22 * ((fallAt - c) / 0.5) ** 2 : 0;
+        h.mesh.position.set(h.dx, h.dy + 1.4 + Math.min(40, yy), h.dz);
+        h.mesh.rotation.y += dt * 3;
+        h.boom = c >= fallAt && c < fallAt + 0.12;
+        if (h.boom && !h.hit) {
+          h.hit = true;
+          for (let i = 0; i < 14; i++) spark(h.dx, h.dy + 1, h.dz, i % 2 ? 0xffffff : act.drop[1], 7, 0.5, 0.8);
+        }
+      } else if (h.kind === 'ring') {
+        h.hoop.rotation.x += dt * 2;
       }
     }
     for (const k of karts) {
@@ -1293,6 +1499,52 @@ function createRace(ctx) {
         } else if (h.kind === 'stomp') {
           const p = h.p, along = dx * Math.cos(p.ang) + dz * Math.sin(p.ang), lat = dx * p.nx + dz * p.nz;
           if (h.down && Math.abs(along) < 3.2 && Math.abs(lat) < 3.2 && Math.abs(k.y - p.y) < 3) spin(k, 1.6, '🍞 Platgedrukt!', true);
+        } else if (h.kind === 'geyser') {
+          if (h.erupt && !k.rampAir && dx * dx + dz * dz < (h.r + 1) ** 2 && k.y - h.y < 4) {
+            // Gelanceerd: lucht in, en met een trick krijg je bij de landing een boost
+            k.air = true; k.vy = 13 * Math.sqrt(def.gravity || 1); k.rampAir = true; k.trick = false; k.trickWin = 0.9; endDrift(k);
+            k.vx *= 0.85; k.vz *= 0.85;
+            if (!k.cpu) { send(k.id, { t: 'buzz', ms: 80 }); flash(k, '💦 Gelanceerd! Druk DRIFT voor een trick', 1.2); }
+          }
+        } else if (h.kind === 'pendulum') {
+          if ((k.x - h.hx) ** 2 + (k.z - h.hz) ** 2 < 2.6 * 2.6 && Math.abs(k.y + 0.8 - h.hy) < 2.4) spin(k, 1.3, '🥄 Weggemept!');
+        } else if (h.kind === 'spinner') {
+          const d = Math.hypot(dx, dz);
+          if (d < 2 && d > 0 && Math.abs(k.y - h.y) < 4) {
+            // de paal is vast
+            const nx = dx / d, nz = dz / d;
+            k.x = h.x + nx * 2; k.z = h.z + nz * 2;
+            const vn = k.vx * nx + k.vz * nz;
+            if (vn < 0) { k.vx -= nx * vn * 1.6; k.vz -= nz * vn * 1.6; }
+          } else if (d < h.r + 1.3 && Math.abs(k.y - h.y) < 3) {
+            // geraakt door een arm? (twee armen, tegenover elkaar)
+            // arm-richting in de wereld: de groep staat op -p.ang, de armen draaien er h.ang bovenop
+            const rel = wrapAngle(Math.atan2(dz, dx) - (h.p.ang - h.ang));
+            const off = Math.min(Math.abs(wrapAngle(rel)), Math.abs(wrapAngle(rel - Math.PI)));
+            if (off * d < 1.4) {
+              k.vx += (dx / d) * 14; k.vz += (dz / d) * 14;
+              spin(k, 0.9, '🌀 Weggezwiept!');
+            }
+          }
+        } else if (h.kind === 'bumper') {
+          const d = Math.hypot(dx, dz), min = h.r + 1.3;
+          if (d < min && d > 0 && Math.abs(k.y - h.y) < 3.5) {
+            const nx = dx / d, nz = dz / d;
+            k.x = h.x + nx * min; k.z = h.z + nz * min;
+            const vn = k.vx * nx + k.vz * nz;
+            // Terugkaatsen in verhouding tot je snelheid; langs de pudding behoud je je vaart
+            if (vn < 0) { const out = -vn * 1.1 + 3; k.vx += nx * (out - vn); k.vz += nz * (out - vn); }
+            if (k.drift) endDrift(k);
+            if (h.sq <= 0) { h.sq = 0.5; if (!k.cpu) { send(k.id, { t: 'buzz', ms: 40 }); flash(k, '🍮 Boing!', 0.6); } }
+          }
+        } else if (h.kind === 'drop') {
+          if (h.boom && (k.x - h.dx) ** 2 + (k.z - h.dz) ** 2 < (h.r + 1) ** 2 && Math.abs(k.y - h.dy) < 4) spin(k, 1.4, '💥 Op je kop gevallen!', true);
+        } else if (h.kind === 'ring') {
+          if (circDiff(k.seg, h.i) >= 0 && circDiff(k.lastSeg, h.i) < 0 && Math.abs(k.lat - h.lat) < h.r + 0.6 && Math.abs(k.y + 0.8 - h.y) < h.r + 0.6) {
+            k.boost = Math.max(k.boost, 1.3);
+            for (let i = 0; i < 12; i++) spark(h.x, h.y, h.z, 0xffd60a, 6, 0.5, 0.7);
+            if (!k.cpu) { send(k.id, { t: 'buzz', ms: 50 }); flash(k, '💫 Ring-boost!', 0.8); }
+          }
         } else {
           const d = Math.hypot(dx, dz), min = h.r + 1.3;
           if (d < min && d > 0 && Math.abs(k.y - h.y) < 4) {
@@ -1650,7 +1902,7 @@ export default {
   id: 'kart3d',
   title: 'Pannenrace 3D',
   emoji: '🏎️',
-  blurb: 'Kartracen in 3D: 16 circuits (ook over water), 4 bekers, je eigen kart en personage, driften, schansen en nitro. Tot 4 spelers in split-screen.',
+  blurb: 'Kartracen in 3D: 20 circuits (met water en actie), 5 bekers, je eigen kart en personage, driften, schansen en nitro. Tot 4 spelers in split-screen.',
   minPlayers: 1,
   maxPlayers: 8,
   maxHumans: 4,

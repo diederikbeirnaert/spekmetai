@@ -15,6 +15,26 @@ const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const rooms = new Map(); // code -> { host, pads: Map(id -> conn), timer }
 
+// Niet in slaap vallen tijdens het spelen: zolang er een tv-scherm (host) verbonden is, houdt macOS' eigen
+// 'caffeinate' het scherm en de Mac wakker. Het stopt 2 minuten nadat het laatste tv-scherm weg is,
+// en sowieso samen met de server (-w). Op andere systemen doet dit niets.
+const { spawn } = require('child_process');
+let caf = null, cafStop = null;
+function keepAwake() {
+  const hosts = [...rooms.values()].filter((r) => r.host).length;
+  clearTimeout(cafStop);
+  if (hosts > 0 && !caf && process.platform === 'darwin') {
+    try {
+      caf = spawn('caffeinate', ['-dis', '-w', String(process.pid)], { stdio: 'ignore' });
+      caf.on('error', () => { caf = null; });
+      caf.on('exit', () => { caf = null; });
+      console.log('  ☕ Arcade open: de Mac blijft wakker zolang er gespeeld wordt');
+    } catch { caf = null; }
+  } else if (hosts === 0 && caf) {
+    cafStop = setTimeout(() => { caf?.kill(); caf = null; console.log('  😴 Arcade dicht: de Mac mag weer slapen'); }, 2 * 60 * 1000);
+  }
+}
+
 function frame(op, payload) {
   const len = payload.length;
   let head;
@@ -134,8 +154,10 @@ function attach(server, getLinks) {
         room.host = null;
         room.pads.forEach((p) => p.send('{"t":"hostgone"}'));
         sweep(code);
+        keepAwake();
       });
       room.host = conn;
+      keepAwake();
       clearTimeout(room.timer);
       conn.send(JSON.stringify({ t: 'room', code, ...linksOf(getLinks) }));
       room.pads.forEach((_, id) => conn.send(JSON.stringify({ t: 'join', id })));

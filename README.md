@@ -246,6 +246,10 @@ Een aparte spelhoek, los van de weekends: er staat bewust **geen link in het men
 3. Iedereen scant de QR-code op de tv met zijn gsm (zelfde wifi) en kiest een naam en een icoontje.
 4. Kies een spel en de opties, op de gsm of met de muis op de Mac, en druk op **Start**.
 
+Zolang de arcade op de tv open staat, gaan de Mac en het scherm **niet in slaapstand** (de server gebruikt
+macOS' eigen `caffeinate`; 2 minuten na het sluiten van de arcade mag de Mac weer slapen). Tip: met de laptop
+dichtgeklapt op de tv werkt dit enkel met de lader aangesloten.
+
 ### De games
 
 | Game | Spelers | Wat |

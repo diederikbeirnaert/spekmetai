@@ -853,7 +853,22 @@ requestAnimationFrame(frame);
 renderOverlay();
 
 // Handig om te testen vanuit de console.
+// Het scherm niet laten uitgaan zolang de arcade open staat (de server houdt de Mac zelf ook wakker).
+let wakeLock = null;
+async function stayAwake() {
+  if (document.hidden || wakeLock || !navigator.wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch { wakeLock = null; }
+}
+stayAwake();
+document.addEventListener('visibilitychange', stayAwake);
+addEventListener('pointerdown', stayAwake); // sommige browsers willen eerst een klik
+addEventListener('keydown', stayAwake);
+
 window.arcade = {
+  get awake() { return !!wakeLock; },
   players, get phase() { return phase; }, get cur() { return cur; }, startGame, pick, setOpt, toLobby, stats, openGarage, closeGarage,
   openKeys, closeKeys, get binds() { return binds; }, get room() { return room; }, renderOverlay,
   // Test: beëindig het lopende spel meteen met de huidige volgorde.

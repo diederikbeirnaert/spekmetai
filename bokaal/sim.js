@@ -2,8 +2,8 @@
 import {
   R, G, FOOD_N, FOOD_M, BOOST_MIN, HAZ_MIN, PROTECT_MS, STALE_MS, CPU_NAMES,
   radius, speedOf, canEat, covers, food, setFood, hash, strHash, diskPoint, spawnPoint, cpuName, HAZARDS,
-} from './world.js';
-import { net, queue, kill, sendCpus, dropKey, removePlayer, clearCe } from './net.js';
+} from './world.js?v=2';
+import { net, queue, hit, markGone, sendCpus, dropKey, removePlayer, clearCe } from './net.js?v=2';
 import { serverNow } from '../js/fb.js?v=w2';
 
 const rnd = Math.random;
@@ -155,11 +155,10 @@ export function hostStep(dt, now, fishes, humans) {
       const d = Math.hypot(o.x - c.x, o.y - c.y);
       if (!covers(c, o, d)) continue;
       c.m += o.m;
-      if (o.human) {
-        if (o === G.me) G.onMeEaten?.(cpuName(c));
-        else { kill(o.id, cpuName(c)); o.d = cpuName(c); }
-        o.dead = true;
-      } else { o.dead = true; G.cpus.delete(o.id); }
+      if (o.mine) G.onMyCellEaten?.(o, cpuName(c));       // een stuk van jezelf (jij bent de host)
+      else if (o.human) { hit(o.uid, o.cid, cpuName(c)); markGone(o); }
+      else G.cpus.delete(o.id);
+      o.dead = true;
     }
     // visvoer
     for (let i = 0; i < FOOD_N; i++) {

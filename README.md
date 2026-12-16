@@ -364,8 +364,13 @@ Een open vissenkom op `spekmetai.tech/bokaal` (bewust niet in het menu, bedoeld 
 Kies een naam en een kleur en je zwemt mee in dezelfde bokaal als iedereen die op dat moment speelt.
 
 - Eet visvoer en vissen die minstens 25% kleiner zijn. Grote vissen zwemmen trager.
-- **Turbo** (🚀 op de gsm, spatie of klikken op de computer) kost gewicht; dat valt achter je als visvoer.
-- **Kwallen en zee-egels** steken vissen vanaf 60 g (−30%). Kleine visjes kunnen er veilig bij schuilen.
+- **Splitsen** (✂️ op de gsm, spatie op de computer): elk stuk vanaf 24 g schiet zijn helft naar voren, zoals in
+  agar.io. Zo vang je een snellere vis. Maximaal 16 stukken; na 9 tot 30 seconden smelten ze weer samen.
+- **Turbo** (🚀 op de gsm, muisknop of Shift op de computer) kost gewicht; dat valt achter je als visvoer.
+- **Kwallen en zee-egels**: een stuk vanaf 60 g ontploft erop in kleine visjes, die pas na een tijdje weer
+  samensmelten (je bent dan een makkelijke prooi). Kleine visjes kunnen er veilig bij schuilen.
+- Je stukken staan als `k` ("id,x,y,m;…") in `bokaal/p/{uid}`; wie een stuk van iemand opeet, meldt dat in
+  `bokaal/p/{uid}/h`. Je bent pas dood als je laatste stuk opgegeten is.
 - Laptops, schermen, muizen en toetsenborden drijven rond en botsen zacht weg.
 - **CPU-vissen** vullen de bokaal aan (minder naarmate er meer mensen spelen).
 - Vergrendel je je gsm, dan blijft je vis 10 seconden liggen (en kan hij opgegeten worden). Ben je op tijd terug, dan speel je verder.

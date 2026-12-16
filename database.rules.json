@@ -52,6 +52,15 @@
           "d": {
             ".write": "auth != null",
             ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "k": {
+            ".validate": "newData.isString() && newData.val().length <= 1200"
+          },
+          "h": {
+            "$hit": {
+              ".write": "auth != null",
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            }
           }
         }
       },

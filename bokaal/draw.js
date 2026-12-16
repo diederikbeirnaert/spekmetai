@@ -1,5 +1,5 @@
 // Tekenen op het canvas: de bokaal, visjes, visvoer, kwallen, zee-egels en het kantoorgerief.
-import { R, COLORS, FOOD_N, FOOD_COLS, food, PLANTS, URCHINS, JELLIES, FLOATERS, hash } from './world.js';
+import { R, COLORS, FOOD_N, FOOD_COLS, food, PLANTS, URCHINS, JELLIES, FLOATERS, hash } from './world.js?v=2';
 
 export function drawBowl(ctx, v, t) {
   const g = ctx.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R);

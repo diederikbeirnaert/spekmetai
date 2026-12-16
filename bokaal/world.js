@@ -11,6 +11,11 @@ export const PROTECT_MS = 3000; // bescherming na het inzwemmen
 export const SLEEP_MS = 2500;   // zo lang geen update: de vis "slaapt" (gsm weggelegd)
 export const LEAVE_MS = 10000;  // na zo lang weg is je run voorbij
 export const STALE_MS = 11500;  // daarna ruimt de host de vis op
+export const MAX_CELLS = 16;    // je vis kan in zoveel stukken uiteenvallen
+export const SPLIT_MIN = 24;    // splitsen kan per stuk vanaf dit gewicht (elke helft houdt er 12)
+// Na splitsen of ontploffen smelten de stukken pas na een tijdje weer samen (zwaardere stukken wachten langer).
+export const splitMergeMs = (m) => Math.min(30000, 9000 + m * 25);
+export const blastMergeMs = (m) => Math.min(32000, 14000 + m * 25);
 
 export const radius = (m) => 4 + 5 * Math.sqrt(m);
 // Grote vissen zwemmen trager.
@@ -167,12 +172,13 @@ export const PLANTS = Array.from({ length: 30 }, (_, i) => {
 
 /* ---------- Spelstatus ---------- */
 export const G = {
-  me: { alive: false, id: 'me', human: true, x: 0, y: 0, vx: 0, vy: 0, hx: 1, hy: 0, m: START_M, n: '', c: 0, s: 0, maxM: 0, kills: 0 },
+  // Je eigen vis: een of meer stukken (cells). x, y en m zijn het zwaartepunt en het totaalgewicht.
+  me: { alive: false, id: 'me', cells: [], nextCid: 0, x: 0, y: 0, hx: 1, hy: 0, m: START_M, spread: 0, n: '', c: 0, s: 0, maxM: 0, kills: 0 },
   cpus: new Map(),        // id → cpu (bij de host met AI-velden)
   eatenCpus: new Map(),   // id → tot wanneer negeren (net opgegeten, de host weet het nog niet)
   floats: [],             // zwevende "+12"-tekstjes
   bubbles: [],
-  onMeEaten: null,        // (door wie) → door de game ingevuld
+  onMyCellEaten: null,    // (stuk, door wie) → door de game ingevuld
 };
 
 // Vrije plek: zo ver mogelijk van vissen die jou kunnen opeten.

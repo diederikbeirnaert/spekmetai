@@ -118,6 +118,17 @@ body.touch #top:not(.open) { width: auto; }
 }
 #boost small { display: block; font: 700 11px var(--font-title); margin-top: 2px; }
 body.touch #boost { display: block; }
+#split {
+  display: none; position: fixed; right: calc(118px + var(--sar)); bottom: calc(26px + var(--sab));
+  width: 76px; height: 76px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .7);
+  background: rgba(62, 193, 211, .88); font-size: 28px; line-height: 1; color: #06283d;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  box-shadow: 0 5px 0 rgba(20, 110, 130, .6);
+}
+#split small { display: block; font: 700 11px var(--font-title); margin-top: 2px; }
+#split:active { transform: scale(.92); }
+#split.off { opacity: .4; }
+body.touch #split { display: block; }
 #boost.on { transform: scale(.94); background: #fb8500; }
 #boost.off { opacity: .4; }
 #hint {

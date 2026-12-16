@@ -62,11 +62,14 @@ rules = {
       "host": {
         ".write": "auth != null && (!data.exists() || data.child('u').val() === auth.uid || data.child('a').val() < now - 3000)",
         ".validate": "newData.child('u').val() === auth.uid && newData.child('a').isNumber()"},
-      # Je eigen vis. Anderen mogen hem alleen opruimen als hij 10 seconden stil ligt, en "d" (opgegeten door) zetten.
+      # Je eigen vis. Anderen mogen hem alleen opruimen als hij 10 seconden stil ligt, "d" (opgegeten door) zetten en in h/ melden welk stuk ze opaten.
       "p": {"$uid": {
         ".write": "auth != null && (auth.uid === $uid || (!newData.exists() && data.child('a').val() < now - 10000))",
         ".validate": "newData.hasChildren(['n', 'x', 'y', 'm', 'a', 's']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('m').isNumber() && newData.child('m').val() > 0 && newData.child('m').val() < 100000 && newData.child('a').isNumber() && newData.child('s').isNumber()",
-        "d": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 40"}}},
+        "d": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 40"},
+        # de stukken van je vis ("id,x,y,m;…"), en meldingen van anderen: "dit stuk van jou heb ik opgegeten"
+        "k": {".validate": "newData.isString() && newData.val().length <= 1200"},
+        "h": {"$hit": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 60"}}}},
       "cpu": {
         ".write": "auth != null && root.child('bokaal').child('host').child('u').val() === auth.uid",
         ".validate": "newData.isString() && newData.val().length < 20000"},

@@ -2,7 +2,8 @@
 // en één toestel (de "host", gekozen via bokaal/host) rekent de CPU-vissen door en ruimt op.
 // Lukt de verbinding niet, dan speel je solo tegen de CPU's.
 //
-// bokaal/p/{uid}     je vis: n(aam), c(kleur), x, y, m(assa), a(ctief, servertijd), s(tart), b(oost), d(ood door …)
+// bokaal/p/{uid}     je vis: n(aam), c(kleur), x, y, m (zwaartepunt en totaal), k (stukken: "id,x,y,m;…"),
+//                    a(ctief, servertijd), s(tart), b(oost), d(ood door …), h/{key} ("stuk|door wie": dit stuk is opgegeten)
 // bokaal/host        { u: uid, a: servertijd }: wie de CPU's doorrekent
 // bokaal/cpu         de CPU's als één compacte tekst (door de host)
 // bokaal/ce/{id}     "deze CPU is opgegeten" (de host haalt hem weg)
@@ -82,17 +83,53 @@ function upsertPlayer(uid, v) {
   let p = net.players.get(uid);
   const fresh = !p || p.s !== v.s;
   if (fresh) {
-    p = { id: uid, human: true, x: v.x, y: v.y, tx: v.x, ty: v.y, vx: 0, vy: 0, hx: 1, hy: 0, recv: now };
+    p = { id: uid, human: true, cells: new Map(), gone: new Map() };
     net.players.set(uid, p);
-  } else {
-    const dt = (now - p.recv) / 1000;
-    if (dt > 0.03 && dt < 1) { p.vx = (v.x - p.tx) / dt; p.vy = (v.y - p.ty) / dt; } else if (dt >= 1) { p.vx = 0; p.vy = 0; }
-    p.tx = v.x; p.ty = v.y; p.recv = now;
   }
   const wasDead = !!p.d;
+  p.x = +v.x || 0; p.y = +v.y || 0;
   p.n = String(v.n || 'Vis').slice(0, 16); p.c = v.c | 0; p.m = +v.m || 1; p.a = +v.a || 0; p.s = +v.s || 0; p.b = v.b | 0; p.d = v.d || null;
+  updateCells(p, typeof v.k === 'string' ? parseCells(v.k) : [{ cid: 0, x: p.x, y: p.y, m: p.m }], now);
   if (fresh && !p.d && serverNow() - p.s < 6000) net.on.feed('join', p);
   if (!wasDead && p.d) net.on.feed('eaten', p);
+}
+
+// "3,120,-40,25.5;4,180,-30,25.5" → stukken
+function parseCells(str) {
+  const out = [];
+  for (const part of str.split(';')) {
+    const [cid, x, y, m] = part.split(',').map(Number);
+    if (Number.isFinite(cid) && Number.isFinite(x) && Number.isFinite(y) && m > 0) out.push({ cid, x, y, m });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+function updateCells(p, list, now) {
+  const seen = new Set();
+  for (const q of list) {
+    const until = p.gone.get(q.cid);
+    if (until !== undefined) { if (now < until) continue; p.gone.delete(q.cid); } // net opgegeten: even verborgen houden
+    seen.add(q.cid);
+    let c = p.cells.get(q.cid);
+    if (!c) {
+      c = { id: `${p.id}:${q.cid}`, uid: p.id, cid: q.cid, owner: p, human: true, x: q.x, y: q.y, tx: q.x, ty: q.y, vx: 0, vy: 0, hx: 1, hy: 0, recv: now };
+      p.cells.set(q.cid, c);
+    } else {
+      const dt = (now - c.recv) / 1000;
+      if (dt > 0.03 && dt < 1) { c.vx = (q.x - c.tx) / dt; c.vy = (q.y - c.ty) / dt; } else if (dt >= 1) { c.vx = 0; c.vy = 0; }
+      c.tx = q.x; c.ty = q.y; c.recv = now;
+    }
+    c.m = q.m;
+  }
+  for (const cid of p.cells.keys()) if (!seen.has(cid)) p.cells.delete(cid);
+  // de speler heeft het stuk zelf weggehaald: niet langer verbergen
+  for (const cid of p.gone.keys()) if (!list.some((q) => q.cid === cid)) p.gone.delete(cid);
+}
+// Een stuk van een andere speler is (door ons of een CPU) opgegeten: meteen verbergen.
+export function markGone(c) {
+  c.dead = true;
+  c.owner.gone.set(c.cid, performance.now() + 2500);
+  c.owner.cells.delete(c.cid);
 }
 
 /* ---------- Schrijven ---------- */
@@ -106,12 +143,19 @@ export function flush() {
   update(ref(db, B), p).catch(warn);
 }
 export function startSelf(v) { if (!net.solo) set(r(`p/${net.uid}`), v).catch(warn); }
-export function sendSelf(x, y, m, b) {
-  if (!net.solo) update(r(`p/${net.uid}`), { x: Math.round(x), y: Math.round(y), m: Math.round(m * 10) / 10, b: b ? 1 : 0, a: serverNow() }).catch(warn);
+export const cellsStr = (cells) => cells.map((c) => `${c.cid},${Math.round(c.x)},${Math.round(c.y)},${c.m.toFixed(1)}`).join(';');
+export function sendSelf(x, y, m, b, cells) {
+  if (!net.solo) update(r(`p/${net.uid}`), { x: Math.round(x), y: Math.round(y), m: Math.round(m * 10) / 10, k: cellsStr(cells), b: b ? 1 : 0, a: serverNow() }).catch(warn);
 }
+// Je bent opgegeten: de anderen zien even door wie, daarna verdwijnt je vis.
+export function markDead(by) { if (!net.solo) update(r(`p/${net.uid}`), { d: String(by).slice(0, 40) }).catch(() => {}); }
 export function removeSelf() { if (!net.solo) remove(r(`p/${net.uid}`)).catch(() => {}); }
 // Apart (niet in de batch): bestaat de vis niet meer, dan faalt dit, en dan mag de rest niet mee falen.
-export function kill(uid, by) { if (!net.solo) set(r(`p/${uid}/d`), String(by).slice(0, 40)).catch(() => {}); }
+// Een stuk van een andere speler opgegeten. Apart (niet in de batch): bestaat de vis niet meer, dan faalt dit.
+export function hit(uid, cid, by) { if (!net.solo) push(r(`p/${uid}/h`), `${cid}|${String(by).slice(0, 40)}`).catch(() => {}); }
+export function clearHits(keys) {
+  if (!net.solo && keys.length) update(r(`p/${net.uid}`), Object.fromEntries(keys.map((k) => [`h/${k}`, null]))).catch(() => {});
+}
 export function removePlayer(uid) { if (!net.solo) remove(r(`p/${uid}`)).catch(() => {}); }
 export function eatCpu(id) { if (!net.solo) set(r(`ce/${id}`), net.uid).catch(() => {}); }
 export function clearCe(id) { if (!net.solo) remove(r(`ce/${id}`)).catch(() => {}); }

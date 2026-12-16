@@ -19,6 +19,7 @@ Het is gewone HTML, CSS en JavaScript: er is geen build-stap en geen framework. 
 | `raadkaart.html` | Raad de locatie van het weekend (weekendgangers) |
 | `playlist.html` | De weekendplaylist: liedjes toevoegen en stemmen |
 | `portaal.html` | Weekendgangers: flip het ei in de pan en onthul je geheime opdracht 🤫 |
+| `bokaal/` | 🐟 De Bokaal: verstopt vissenspel voor op kantoor (`spekmetai.tech/bokaal`, niet in het menu) |
 
 ---
 
@@ -356,3 +357,20 @@ Voor het scorebord maakt dezelfde generator ook **volledige poppetjes** in `avat
 
 In **Admin → Instellingen** kun je alles exporteren naar één `db.json` en weer importeren.
 [`data/db.json`](data/db.json) bevat de voorbeeldquiz in hetzelfde formaat.
+
+## 🐟 De Bokaal
+
+Een open vissenkom op `spekmetai.tech/bokaal` (bewust niet in het menu, bedoeld voor een QR-code op kantoor).
+Kies een naam en een kleur en je zwemt mee in dezelfde bokaal als iedereen die op dat moment speelt.
+
+- Eet visvoer en vissen die minstens 25% kleiner zijn. Grote vissen zwemmen trager.
+- **Turbo** (🚀 op de gsm, spatie of klikken op de computer) kost gewicht; dat valt achter je als visvoer.
+- **Kwallen en zee-egels** steken vissen vanaf 60 g (−30%). Kleine visjes kunnen er veilig bij schuilen.
+- Laptops, schermen, muizen en toetsenborden drijven rond en botsen zacht weg.
+- **CPU-vissen** vullen de bokaal aan (minder naarmate er meer mensen spelen).
+- Vergrendel je je gsm, dan blijft je vis 10 seconden liggen (en kan hij opgegeten worden). Ben je op tijd terug, dan speel je verder.
+- **Eeuwig leaderboard** met de beste run per naam: langst overleefd en zwaarste vis.
+
+Er is geen server nodig: alles loopt via Firebase onder `bokaal/` (zie [`bokaal/net.js`](bokaal/net.js)). Eén toestel is telkens de "host" die de CPU's doorrekent; valt dat weg, dan neemt een ander het over.
+Spelers loggen anoniem in (Anonymous staat al aan). De regels voor `bokaal/` zitten in `tools/build-rules.py`, dus plak na een wijziging opnieuw `database.rules.json` in Firebase.
+Lukt de verbinding niet, dan speel je solo tegen de CPU's. Een naam van het leaderboard halen kan alleen de hoofdadmin, in de Firebase-console onder `bokaal/lb`.

@@ -9,6 +9,7 @@ import { mountScoreAdmin } from './scoreadmin.js?v=w2';
 import { mountHitsterAdmin } from './hitsteradmin.js?v=w2';
 import { handleCallback as spotifyCallback } from './spotify.js?v=w2';
 import { mountWeekends, mountWeekendSettings, inviteCard, wireInviteCard } from './weekendadmin.js?v=w2';
+import { mountBokaalAdmin } from './bokaaladmin.js?v=w2';
 import { weekendId, setWeekend, cacheMeta, hasFeature } from './weekend.js?v=w2';
 import {
   configured, db, wref, ref, get, set, update, remove, push, useAuth, currentUser, notConfiguredHtml,
@@ -91,6 +92,11 @@ function route() {
     frame('weekends', '<div id="wka"><div class="card muted">Laden…</div></div>');
     return mountWeekends($('#wka'), { user });
   }
+  // Het leaderboard van de bokaal (los van de weekends).
+  if (page === 'bokaal' && head) {
+    frame('bokaal', '<div id="bka"><div class="card muted">Laden…</div></div>');
+    return mountBokaalAdmin($('#bka'));
+  }
   if (!weekendId()) {
     if (head) { location.hash = 'weekends'; return; }
     return void (app.innerHTML = `<div class="card center login-wrap"><h2>Je beheert (nog) geen weekend</h2><p class="muted">Vraag de hoofdchef om je aan een weekend toe te voegen.</p></div>`);
@@ -134,9 +140,10 @@ function route() {
 
 // Tabbladen van het huidige weekend, enkel voor de functies die aan staan.
 function tabsFor() {
-  if (!weekendId()) return head ? [['weekends', '🗓️ Weekends']] : [];
+  if (!weekendId()) return head ? [['weekends', '🗓️ Weekends'], ['bokaal', '🐟 Bokaal']] : [];
   return [
     head && ['weekends', '🗓️ Weekends'],
+    head && ['bokaal', '🐟 Bokaal'],
     !light && ['weekend', '⚙️ Weekend'],
     (on('quiz') || on('twister')) && ['quizzes', '🍳 Quizzen'],
     on('scoreboard') && ['scores', '🏆 Scorebord'],
@@ -149,7 +156,7 @@ function tabsFor() {
     !light && ['settings', '🔑 Account & back-up'],
   ].filter(Boolean);
 }
-const firstTab = () => (tabsFor().find(([k]) => !['weekends', 'weekend'].includes(k)) || tabsFor()[0] || ['members'])[0];
+const firstTab = () => (tabsFor().find(([k]) => !['weekends', 'weekend', 'bokaal'].includes(k)) || tabsFor()[0] || ['members'])[0];
 
 function frame(active, html) {
   const tabs = tabsFor();

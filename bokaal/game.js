@@ -346,7 +346,7 @@ async function startRun(name, color) {
   view.x = me.x; view.y = me.y;
   input.joy = null; input.used = false;
   setScreen('play');
-  hint(touch ? '👆 Sleep om te zwemmen · ✂️ = splitsen · 🚀 = turbo' : '🖱️ Muis = zwemmen · klik = turbo · spatie = splitsen', 7000);
+  hint(touch ? '👆 Sleep om te zwemmen · ✂️ = splitsen · 🚀 = turbo' : '🖱️ Muis = zwemmen · klik = turbo · spatie = splitsen · F = volledig scherm', 7000);
   requestWake();
 }
 
@@ -724,7 +724,7 @@ function renderStart() {
     <div id="lb"></div>
     <details class="how"><summary>Hoe speel je?</summary><ul>
       <li>📱 <b>Gsm:</b> sleep met je vinger over het scherm om te zwemmen. Tik ✂️ om te splitsen, hou 🚀 ingedrukt voor turbo.</li>
-      <li>💻 <b>Computer:</b> de vis zwemt naar je muis. Spatie is splitsen, de muisknop ingedrukt houden is turbo (pijltjes en WASD werken ook).</li>
+      <li>💻 <b>Computer:</b> de vis zwemt naar je muis. Spatie is splitsen, de muisknop ingedrukt houden is turbo (pijltjes en WASD werken ook). F zet het volledig scherm aan of uit.</li>
       <li>✂️ <b>Splitsen</b> schiet de helft van je vis naar voren: zo vang je soms een snellere vis. Na een tijdje smelten de stukken weer samen.</li>
       <li>🍤 Eet visvoer en vissen die duidelijk kleiner zijn dan jij. Grote vissen zwemmen trager.</li>
       <li>🚀 Turbo kost een beetje gewicht: dat valt achter je als visvoer.</li>
@@ -809,6 +809,12 @@ scr.addEventListener('click', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (screen === 'over' && e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') startRun(me.n, me.c);
+  // F: volledig scherm aan of uit (niet terwijl je je naam typt)
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) {
+    e.preventDefault();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
 });
 
 /* ---------- Weg uit het spel (gsm vergrendeld, ander tabblad) ---------- */

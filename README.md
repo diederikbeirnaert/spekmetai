@@ -20,6 +20,7 @@ Het is gewone HTML, CSS en JavaScript: er is geen build-stap en geen framework. 
 | `playlist.html` | De weekendplaylist: liedjes toevoegen en stemmen |
 | `portaal.html` | Weekendgangers: flip het ei in de pan en onthul je geheime opdracht 🤫 |
 | `bokaal/` | 🐟 De Bokaal: verstopt vissenspel voor op kantoor (`spekmetai.tech/bokaal`, niet in het menu) |
+| `vis/` | 🐠 De Vissenkom: hetzelfde spel voor met de vrienden (`spekmetai.tech/vis`), met eigen leaderboard en extra's |
 
 ---
 
@@ -372,10 +373,23 @@ Kies een naam en een kleur en je zwemt mee in dezelfde bokaal als iedereen die o
 - Je stukken staan als `k` ("id,x,y,m;…") in `bokaal/p/{uid}`; wie een stuk van iemand opeet, meldt dat in
   `bokaal/p/{uid}/h`. Je bent pas dood als je laatste stuk opgegeten is.
 - Laptops, schermen, muizen en toetsenborden drijven rond en botsen zacht weg.
-- **CPU-vissen** vullen de bokaal aan (minder naarmate er meer mensen spelen).
+- **CPU-vissen** vullen de bokaal aan (minder naarmate er meer mensen spelen). Ze splitsen om te vangen, gebruiken turbo,
+  mikken vooruit, schuilen als klein visje bij een kwal, en letten niet altijd op: dan ontploffen ze ook.
 - Vergrendel je je gsm, dan blijft je vis 10 seconden liggen (en kan hij opgegeten worden). Ben je op tijd terug, dan speel je verder.
 - **Eeuwig leaderboard** met de beste run per naam: langst overleefd en zwaarste vis.
 
 Er is geen server nodig: alles loopt via Firebase onder `bokaal/` (zie [`bokaal/net.js`](bokaal/net.js)). Eén toestel is telkens de "host" die de CPU's doorrekent; valt dat weg, dan neemt een ander het over.
 Spelers loggen anoniem in (Anonymous staat al aan). De regels voor `bokaal/` zitten in `tools/build-rules.py`, dus plak na een wijziging opnieuw `database.rules.json` in Firebase.
-Lukt de verbinding niet, dan speel je solo tegen de CPU's. Een naam van het leaderboard halen kan alleen de hoofdadmin, in de Firebase-console onder `bokaal/lb`.
+Lukt de verbinding niet, dan speel je solo tegen de CPU's. Een naam van het leaderboard halen kan de hoofdadmin in Admin → 🐟 Bokaal.
+
+### 🐠 De Vissenkom (`/vis`)
+
+Dezelfde code als de bokaal, voor met de vrienden: [`vis/index.html`](vis/index.html) zet `data-mode="vis"` en laadt de
+bestanden uit `bokaal/`. Alle data staat onder `vis/` (eigen spelers, CPU's en leaderboard; admin via Admin → 🐠 Vis).
+In plaats van kantoorgerief:
+
+- 🦆 badeendjes, strandballen (licht, die kaatsen ver), slippers, blikjes, zwembanden en pizzapunten drijven rond;
+- 🌀 twee draaikolken draaien je rond en trekken je naar binnen;
+- 🎁 verrassingsdoosjes (`vis/pu/{i}` = generatie, net als het visvoer): 🌶️ gratis turbo, 👻 spookvis (niet op te eten,
+  kan zelf ook niet eten), 🧲 magneet, 🍄 megapaddenstoel, 🥴 dronken en 🐜 krimpen. Ook CPU's pikken ze op.
+  Wie een effect heeft, stuurt dat als `e` mee, zodat de anderen het zien.

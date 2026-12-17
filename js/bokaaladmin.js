@@ -1,4 +1,4 @@
-// Admin-tabblad "Bokaal" (alleen de hoofdadmin): het eeuwige leaderboard van spekmetai.tech/bokaal nakijken
+// Admin-tabbladen "Bokaal" en "Vis" (alleen de hoofdadmin): het eeuwige leaderboard van spekmetai.tech/bokaal of /vis nakijken
 // en rijen verwijderen (bv. een ongepaste naam of een testscore). De databaseregels laten dit enkel de hoofdadmin toe.
 import { esc, toast } from './common.js?v=w2';
 import { db, ref, remove, onValue } from './fb.js?v=w2';
@@ -16,8 +16,14 @@ const fmtMass = (m) => (m < 1000 ? `${Math.round(m)} g` : `${(m / 1000).toFixed(
 const fmtWhen = (t) => (t ? new Date(t).toLocaleString('nl-BE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 let stops = [];
+const GAMES = {
+  bokaal: { title: '🐟 De Bokaal', open: 'Open de bokaal ↗', about: 'Het verstopte vissenspel voor op kantoor' },
+  vis: { title: '🐠 De Vissenkom', open: 'Open de vissenkom ↗', about: 'Het vissenspel voor met de vrienden' },
+};
 
-export function mountBokaalAdmin(el) {
+// root: 'bokaal' of 'vis' (elk spel heeft zijn eigen leaderboard)
+export function mountBokaalAdmin(el, root = 'bokaal') {
+  const game = GAMES[root];
   stops.forEach((f) => f()); stops = [];
   const data = { t: null, s: null };
   let filter = '';
@@ -28,10 +34,10 @@ export function mountBokaalAdmin(el) {
     el.innerHTML = `<div class="stack">
       <div class="card stack">
         <div class="row" style="justify-content:space-between">
-          <h3 style="margin:0">🐟 De Bokaal</h3>
-          <a class="btn small ghost" href="bokaal/" target="_blank" rel="noopener">Open de bokaal ↗</a>
+          <h3 style="margin:0">${game.title}</h3>
+          <a class="btn small ghost" href="${root}/" target="_blank" rel="noopener">${game.open}</a>
         </div>
-        <p class="muted" style="margin:0">Het verstopte vissenspel op <code>spekmetai.tech/bokaal</code>. Hier verwijder je rijen van het eeuwige leaderboard.
+        <p class="muted" style="margin:0">${game.about} op <code>spekmetai.tech/${root}</code>. Hier verwijder je rijen van het eeuwige leaderboard.
           Elke naam heeft één rij per lijst. Wie na het verwijderen opnieuw speelt, komt er gewoon weer op.</p>
         <input class="input" id="bkq" placeholder="Zoek een naam…" value="${esc(filter)}">
       </div>
@@ -60,7 +66,7 @@ export function mountBokaalAdmin(el) {
     if (!confirm(`"${b.dataset.name}" verwijderen uit ${b.dataset.list}? Dit kan je niet ongedaan maken.`)) return;
     b.disabled = true;
     try {
-      await remove(ref(db, `bokaal/lb/${b.dataset.del}`));
+      await remove(ref(db, `${root}/lb/${b.dataset.del}`));
       toast('Verwijderd 🧹', 'ok');
     } catch (err) {
       b.disabled = false;
@@ -69,7 +75,7 @@ export function mountBokaalAdmin(el) {
   });
 
   for (const l of LISTS) {
-    stops.push(onValue(ref(db, `bokaal/lb/${l.key}`), (s) => {
+    stops.push(onValue(ref(db, `${root}/lb/${l.key}`), (s) => {
       const rows = Object.entries(s.val() || {}).map(([key, v]) => ({ key, ...v })).filter((r) => typeof r.v === 'number')
         .sort((a, b) => b.v - a.v);
       rows.forEach((r, i) => { r.rank = i + 1; });

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl" data-mode="vis">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08304a">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐠</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="../bokaal/bokaal.css?v=3">
+<title>De Vissenkom 🐠</title>
+<script type="module" src="../bokaal/game.js?v=3"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="stats"><span id="hMass"></span><span id="hTime"></span><span id="hSolo" hidden>solo</span></div>
+  <div id="top"><button type="button" id="topHead"></button><ol id="topList"></ol></div>
+  <button type="button" id="split" aria-label="Splitsen">✂️<small>splits</small></button>
+  <button type="button" id="boost" aria-label="Turbo">🚀<small>turbo</small></button>
+  <div id="hint"></div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="screen"></div>
+</body>
+</html>

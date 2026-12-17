@@ -8,7 +8,7 @@ const META = 'smai.wmeta';
 
 // Namen die al een pagina of map zijn op de site, en dus geen weekend-id mogen worden.
 export const RESERVED = ['admin', 'index', 'login', 'play', 'brief', 'portaal', 'raadkaart', 'playlist', 'host', 'hhost', 'hitster',
-  'jury', 'account', 'avatar', 'doemee', 'join', 'css', 'js', 'avatars', 'data', 'weekend', 'weekends', 'favicon', '404', 'arcade', 'bokaal'];
+  'jury', 'account', 'avatar', 'doemee', 'join', 'css', 'js', 'avatars', 'data', 'weekend', 'weekends', 'favicon', '404', 'arcade', 'bokaal', 'vis'];
 
 export const cleanWeekendId = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);

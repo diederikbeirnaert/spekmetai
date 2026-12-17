@@ -1,18 +1,20 @@
-// De Bokaal 🐟 — een open vissenkom: eet visvoer en kleinere vissen, ontwijk de grote, en overleef zo lang mogelijk.
-// spekmetai.tech/bokaal (bewust niet in het menu). Werkt op gsm (rechtop) en computer.
+// De Bokaal 🐟 / De Vissenkom 🐠 — een open vissenkom: eet visvoer en kleinere vissen, ontwijk de grote, en overleef zo lang mogelijk.
+// spekmetai.tech/bokaal (kantoor) en spekmetai.tech/vis (vrienden, met draaikolken en verrassingsdoosjes).
+// Bewust niet in het menu. Werkt op gsm (rechtop) en computer.
 import { serverNow } from '../js/fb.js?v=w2';
 import {
   R, G, FOOD_N, FOOD_M, START_M, BOOST_MIN, HAZ_MIN, PROTECT_MS, SLEEP_MS, LEAVE_MS, STALE_MS, COLORS,
   MAX_CELLS, SPLIT_MIN, splitMergeMs, blastMergeMs,
   radius, speedOf, canEat, covers, food, setFood, updateHazards, updateFloaters, HAZARDS, spawnPoint,
   cpuName, cpuColor, strHash, fmtTime, fmtMass,
-} from './world.js?v=2';
+  MODE, VIS, PLACE, PU, PU_N, PU_R, pu, setPu, FX_CODE, FX_ICON, updateWhirls, whirlAt,
+} from './world.js?v=3';
 import {
   net, connect, startSelf, sendSelf, removeSelf, hit, markGone, markDead, clearHits, cellsStr, eatCpu, queue, flush,
   isHost, hostBeat, watchBest, submitScore, armDisconnectScore, disarmDisconnectScore, nameKey, dropKey,
-} from './net.js?v=2';
-import { hostStep, hostCpuEaten, initCpu, spill } from './sim.js?v=2';
-import * as D from './draw.js?v=2';
+} from './net.js?v=3';
+import { hostStep, hostCpuEaten, initCpu, spill, takeBox } from './sim.js?v=3';
+import * as D from './draw.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -105,6 +107,14 @@ function getAim() {
   const reach = 260 + me.spread;
   return { ux, uy, mag, tx: me.x + ux * reach, ty: me.y + uy * reach };
 }
+// Effecten uit de verrassingsdoosjes (alleen in de vissenkom).
+const fxOn = (k, now = serverNow()) => !!me.fx && me.fx.k === k && now < me.fx.until;
+function drunkAim(aim, now) {
+  if (!fxOn('dronken', now) || !aim.mag) return aim;
+  const a = Math.sin(now / 260) * 1.3 + Math.sin(now / 610) * 0.6, cs = Math.cos(a), sn = Math.sin(a);
+  const dx = aim.tx - me.x, dy = aim.ty - me.y;
+  return { ...aim, tx: me.x + dx * cs - dy * sn, ty: me.y + dx * sn + dy * cs };
+}
 
 /* ---------- Je eigen vis (een of meer stukken) ---------- */
 function newCell(x, y, m, extra = {}) {
@@ -136,8 +146,9 @@ function clampCell(c) {
 
 function stepMe(dt, now) {
   updateCentroid();
-  const aim = getAim();
-  me.boosting = (input.mouseDown || input.boostBtn || input.shift) && me.m >= BOOST_MIN;
+  const aim = drunkAim(getAim(), now);
+  const pepper = fxOn('peper', now);
+  me.boosting = pepper || ((input.mouseDown || input.boostBtn || input.shift) && me.m >= BOOST_MIN);
   const ld = Math.exp(-dt * 4.5);
   for (const c of me.cells) {
     let ux = 0, uy = 0, mag = 0;
@@ -150,13 +161,14 @@ function stepMe(dt, now) {
     c.vx += (ux * mag * sp - c.vx) * k; c.vy += (uy * mag * sp - c.vy) * k;
     c.x += (c.vx + c.lx) * dt; c.y += (c.vy + c.ly) * dt;
     c.lx *= ld; c.ly *= ld; // de zwiep van het splitsen dooft uit
+    if (VIS) { const w = whirlAt(c.x, c.y); if (w) { c.x += w.x * dt; c.y += w.y * dt; } }
     clampCell(c);
     const vx = c.vx + c.lx, vy = c.vy + c.ly, v = Math.hypot(vx, vy);
     c.spd = v;
     if (v > 6) { c.hx += (vx / v - c.hx) * 0.25; c.hy += (vy / v - c.hy) * 0.25; const l = Math.hypot(c.hx, c.hy) || 1; c.hx /= l; c.hy /= l; }
     if (c.m > 150) c.m -= c.m * 0.0012 * dt;
   }
-  if (me.boosting) {
+  if (me.boosting && !pepper) {
     // turbo kost gewicht; dat valt achter je grootste stuk als visvoer
     const cost = Math.max(0.5, me.m * 0.03) * dt, total = me.m;
     for (const c of me.cells) c.m -= cost * (c.m / total);
@@ -248,9 +260,29 @@ function explode(c, now) {
   float(c.x, c.y - r0, '💥 Boem!', '#ff8fa3');
 }
 
+// Een verrassingsdoosje: pas bij het opeten zie je wat erin zat.
+function openBox(i, c, now) {
+  const k = takeBox(i), info = PU[k];
+  burst(c.x, c.y, radius(c.m) * 0.6);
+  buzz(30);
+  if (k === 'mega') {
+    const add = Math.min(80, me.m * 0.4) * (c.m / me.m);
+    c.m += add;
+    float(c.x, c.y - radius(c.m), `🍄 +${Math.round(add)} g`, '#fff3b0');
+  } else if (k === 'mini') {
+    const lost = c.m * 0.3; c.m = Math.max(START_M * 0.75, c.m - lost);
+    float(c.x, c.y - radius(c.m), `🐜 −${Math.round(lost)} g`, '#ff8fa3');
+  } else {
+    me.fx = { k, until: now + info.ms };
+    float(c.x, c.y - radius(c.m), info.icon, '#ffffff');
+  }
+  toast(`${info.icon} ${info.text}`);
+}
+
 function eatStuff(now, fishes) {
+  const magnet = fxOn('magneet', now) ? 90 : 0, ghost = fxOn('spook', now);
   for (const c of me.cells) {
-    const r = radius(c.m), r2 = (r + 3) ** 2;
+    const r = radius(c.m) + magnet, r2 = (r + 3) ** 2;
     for (let i = 0; i < FOOD_N; i++) {
       const dx = food.x[i] - c.x; if (dx > r + 3 || dx < -r - 3) continue;
       const dy = food.y[i] - c.y;
@@ -259,11 +291,14 @@ function eatStuff(now, fishes) {
     for (const [id, d] of net.drops) {
       if ((d.x - c.x) ** 2 + (d.y - c.y) ** 2 < r * r) { net.drops.delete(id); queue(`drop/${id}`, null); c.m += d.m; }
     }
+    for (let i = 0; i < PU_N; i++) {
+      if (Math.hypot(pu.x[i] - c.x, pu.y[i] - c.y) < radius(c.m) + PU_R) openBox(i, c, now);
+    }
   }
-  if (!me.prot) {
+  if (!me.prot && !ghost) {
     for (const c of me.cells) {
       for (const o of fishes) {
-        if (o.mine || o.dead || o.prot || !canEat(c, o)) continue;
+        if (o.mine || o.dead || o.prot || o.ghost || !canEat(c, o)) continue;
         if (!covers(c, o, Math.hypot(o.x - c.x, o.y - c.y))) continue;
         if (o.human) {
           hit(o.uid, o.cid, me.n);
@@ -282,7 +317,7 @@ function eatStuff(now, fishes) {
     }
   }
   for (const c of [...me.cells]) {
-    if (c.m < HAZ_MIN || now < c.immune) continue;
+    if (c.m < HAZ_MIN || now < c.immune || ghost) continue;
     const r = radius(c.m);
     for (const h of HAZARDS) {
       if (Math.hypot(h.x - c.x, h.y - c.y) < r + h.r * 0.5) { explode(c, now); break; }
@@ -296,13 +331,13 @@ const aliveSecs = (now) => Math.max(0, ((me.hiddenAt || now) - me.s) / 1000);
 
 async function startRun(name, color) {
   me.n = name; me.c = color; me.id = net.uid;
-  store.set('bokaal.name', name); store.set('bokaal.color', String(color));
+  store.set(`${MODE}.name`, name); store.set(`${MODE}.color`, String(color));
   await watchBest(name);
   runBest = { ...net.best };
   const p = spawnPoint(collectFishes(serverNow()).list, START_M);
   Object.assign(me, {
     alive: true, dead: false, x: p.x, y: p.y, hx: 1, hy: 0, m: START_M, spread: 0, s: serverNow(),
-    maxM: START_M, kills: 0, dropAcc: 0, hiddenAt: 0, warnedHaz: false, boosting: false, nextCid: 0,
+    maxM: START_M, kills: 0, dropAcc: 0, hiddenAt: 0, warnedHaz: false, boosting: false, nextCid: 0, fx: null,
   });
   me.cells = [newCell(p.x, p.y, START_M)];
   seenHits.clear();
@@ -368,6 +403,7 @@ net.on.self = (v) => {
 };
 net.on.selfGone = () => { if (me.alive) die(me.hiddenAt ? 'left' : 'gone'); };
 net.on.food = (i, g) => { if (i >= 0 && i < FOOD_N && g !== food.gen[i]) setFood(i, g); };
+net.on.pu = (i, g) => { if (i >= 0 && i < PU_N && g !== pu.gen[i]) setPu(i, g); };
 net.on.ce = (id) => {
   if (isHost()) hostCpuEaten(id);
   else { G.cpus.delete(id); G.eatenCpus.set(id, performance.now() + 4000); }
@@ -377,18 +413,18 @@ net.on.cpus = (str) => {
   const now = performance.now(), seen = new Set();
   for (const part of str.split(';')) {
     if (!part) continue;
-    const [id, x, y, m, vx, vy, ni, b] = part.split(',');
+    const [id, x, y, m, vx, vy, ni, b, e] = part.split(',');
     if (G.eatenCpus.has(id)) continue;
     seen.add(id);
     let c = G.cpus.get(id);
     if (!c) { c = { id, human: false, x: +x, y: +y, hx: 1, hy: 0 }; G.cpus.set(id, c); }
-    c.tx = +x; c.ty = +y; c.m = +m; c.vx = +vx; c.vy = +vy; c.ni = +ni; c.b = +b; c.recv = now; c.dead = false;
+    c.tx = +x; c.ty = +y; c.m = +m; c.vx = +vx; c.vy = +vy; c.ni = +ni; c.b = +b; c.e = e || ''; c.ghost = c.e.includes('g'); c.recv = now; c.dead = false;
   }
   for (const id of G.cpus.keys()) if (!seen.has(id)) G.cpus.delete(id);
 };
 net.on.lb = () => { if (screen === 'start' || screen === 'over') renderLb(); };
 net.on.feed = (kind, p) => {
-  if (kind === 'join') toast(`🐠 ${p.n} zwemt de bokaal in`);
+  if (kind === 'join') toast(`🐠 ${p.n} zwemt ${PLACE.the} in`);
   else if (kind === 'eaten') toast(p.d === me.n && me.alive ? `😋 Je at ${p.n} op!` : `😵 ${p.n} werd opgegeten door ${p.d}`);
 };
 
@@ -405,7 +441,7 @@ function smooth(o, dt, ts, sleeping = false) {
   if (v > 8) { o.hx += (o.vx / v - o.hx) * 0.15; o.hy += (o.vy / v - o.hy) * 0.15; }
 }
 
-// Alle stukken in de bokaal (CPU's, stukken van andere spelers, je eigen stukken) + de levende spelers.
+// Alle stukken in de kom (CPU's, stukken van andere spelers, je eigen stukken) + de levende spelers.
 function collectFishes(now) {
   const list = [], players = [];
   let humans = 0;
@@ -413,12 +449,14 @@ function collectFishes(now) {
   for (const p of net.players.values()) {
     if (p.d || now - p.a > STALE_MS || !p.cells.size) continue;
     p.prot = now - p.s < PROTECT_MS; p.sleep = now - p.a > SLEEP_MS;
-    for (const c of p.cells.values()) { c.n = p.n; c.c = p.c; c.prot = p.prot; c.sleep = p.sleep; c.b = p.b; list.push(c); }
+    const ghost = !!p.e?.includes('g');
+    for (const c of p.cells.values()) { c.n = p.n; c.c = p.c; c.prot = p.prot; c.sleep = p.sleep; c.b = p.b; c.e = p.e; c.ghost = ghost; list.push(c); }
     players.push(p); humans++;
   }
   if (me.alive) {
     me.prot = now - me.s < PROTECT_MS;
-    for (const c of me.cells) { c.prot = me.prot; c.n = me.n; c.c = me.c; list.push(c); }
+    const ghost = fxOn('spook', now), e = me.fx && now < me.fx.until ? FX_CODE[me.fx.k] || '' : '';
+    for (const c of me.cells) { c.prot = me.prot; c.n = me.n; c.c = me.c; c.ghost = ghost; c.e = e; list.push(c); }
     humans++;
   }
   return { list, humans, players };
@@ -430,6 +468,7 @@ function frame(ts) {
   const dt = Math.min(0.05, Math.max(0, (ts - last) / 1000)); last = ts;
   const now = serverNow();
   updateHazards(now);
+  if (VIS) updateWhirls(now);
   const host = isHost();
   if (host && !wasHost) for (const c of G.cpus.values()) initCpu(c);
   wasHost = host;
@@ -444,7 +483,7 @@ function frame(ts) {
   updateFloaters(now, dt, list);
   updateBubbles(dt, list);
 
-  if (me.alive && !document.hidden && ts - lastSend > 110) { lastSend = ts; sendSelf(me.x, me.y, me.m, me.boosting, me.cells); }
+  if (me.alive && !document.hidden && ts - lastSend > 110) { lastSend = ts; sendSelf(me.x, me.y, me.m, me.boosting, me.cells, me.fx && now < me.fx.until ? FX_CODE[me.fx.k] || '' : ''); }
   if (ts - lastFlush > 120) { lastFlush = ts; flush(); }
   if (me.alive && ts - lastArm > 4000) { lastArm = ts; armDisconnectScore(me.n, aliveSecs(now), me.maxM, me.kills); }
 
@@ -507,8 +546,10 @@ function render(ts, now, list) {
   ctx.save();
   ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip();
   const warn = me.alive && !!me.big && me.big.m >= HAZ_MIN;
+  if (VIS) D.drawWhirls(ctx, view, now);
   D.drawFood(ctx, view);
   D.drawDrops(ctx, view, net.drops, ts);
+  if (VIS) D.drawBoxes(ctx, view, ts);
   D.drawUrchins(ctx, view, ts, warn);
   D.drawFloaters(ctx, view);
   const fish = list.slice().sort((a, b) => a.m - b.m);
@@ -517,20 +558,24 @@ function render(ts, now, list) {
     if (f.x < view.l - r * 2 || f.x > view.r + r * 2 || f.y < view.t - r * 2 || f.y > view.b + r * 2) continue;
     let alpha = 1;
     if (f.prot) alpha = 0.45 + 0.35 * Math.abs(Math.sin(ts / 140));
+    else if (f.ghost) alpha = 0.28 + 0.1 * Math.sin(ts / 200);
     else if (f.sleep) alpha = 0.6;
+    if (f.e?.includes('m')) D.drawMagnet(ctx, f.x, f.y, r + 90, ts);
     const ci = f.human ? f.c : cpuColor(f);
     D.drawFish(ctx, f.x, f.y, r, f.hx, f.hy, ci, ts, strHash(f.id) % 100, f.spd || 0, alpha);
   }
   // de naam staat op het grootste stuk van elke speler (en op stukken die groot genoeg zijn)
   const biggest = new Map();
-  for (const f of fish) if (f.human) { const k = f.mine ? 'me' : f.uid; if (!biggest.has(k) || f.m > biggest.get(k).m) biggest.set(k, f); }
+  const who = (f) => (f.mine ? 'me' : f.human ? f.uid : `cpu${f.ni}`); // CPU-stukken: zelfde naam
+  for (const f of fish) { const k = who(f); if (!biggest.has(k) || f.m > biggest.get(k).m) biggest.set(k, f); }
   for (const f of fish) {
     const r = radius(f.m);
     if (f.x < view.l - r * 2 || f.x > view.r + r * 2 || f.y < view.t - r * 2 || f.y > view.b + r * 2) continue;
-    if (f.human && biggest.get(f.mine ? 'me' : f.uid) !== f && r * s < 40) continue;
+    if (biggest.get(who(f)) !== f && r * s < 40) continue;
     const size = Math.max(12 / s, r * 0.36);
     const name = f.human ? f.n : cpuName(f);
-    D.drawLabel(ctx, name + (f.sleep ? ' 💤' : ''), f.x, f.y + r * 0.95 + size * 0.75, size, f.mine ? 1 : 0.92);
+    const icons = (f.e ? [...f.e].map((k) => FX_ICON[k] || '').join('') : '') + (f.sleep ? '💤' : '');
+    D.drawLabel(ctx, name + (icons ? ` ${icons}` : ''), f.x, f.y + r * 0.95 + size * 0.75, size, f.ghost ? 0.5 : f.mine ? 1 : 0.92);
   }
   D.drawJellies(ctx, view, now, warn);
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2;
@@ -597,19 +642,23 @@ $('#topHead').addEventListener('click', () => { topOpen = !topOpen; topBox.class
 
 function hud(now, list, players = []) {
   if (screen === 'play') {
-    $('#hMass').textContent = `⚖️ ${fmtMass(me.m)}${me.cells.length > 1 ? ` · ${me.cells.length}×` : ''}`;
+    const fxLeft = me.fx ? Math.ceil((me.fx.until - now) / 1000) : 0;
+    $('#hMass').textContent = `⚖️ ${fmtMass(me.m)}${me.cells.length > 1 ? ` · ${me.cells.length}×` : ''}${fxLeft > 0 ? ` · ${PU[me.fx.k].icon} ${fxLeft}s` : ''}`;
     $('#hTime').textContent = `⏱️ ${fmtTime(aliveSecs(now))}`;
     boostBtn.classList.toggle('off', me.m < BOOST_MIN);
     boostBtn.classList.toggle('on', !!me.boosting);
     splitBtn.classList.toggle('off', me.cells.length >= MAX_CELLS || !me.cells.some((c) => c.m >= SPLIT_MIN));
     // de top 5 telt per vis (alle stukken van een speler samen)
-    const all = [...G.cpus.values()].filter((c) => !c.dead).map((c) => ({ n: cpuName(c), m: c.m }));
+    // CPU-stukken met dezelfde naam tellen samen
+    const cpuM = new Map();
+    for (const c of G.cpus.values()) if (!c.dead) cpuM.set(cpuName(c), (cpuM.get(cpuName(c)) || 0) + c.m);
+    const all = [...cpuM].map(([n, m]) => ({ n, m }));
     for (const p of players) { let m = 0; for (const c of p.cells.values()) m += c.m; all.push({ n: p.n, m }); }
     const mine = { n: me.n, m: me.m, me: true };
     if (me.alive) all.push(mine);
     all.sort((a, b) => b.m - a.m);
     const rank = all.indexOf(mine) + 1;
-    $('#topHead').textContent = topOpen ? `🏆 Nu in de bokaal · ${all.length} vissen` : `🏆 ${rank}e / ${all.length}`;
+    $('#topHead').textContent = topOpen ? `🏆 Nu in ${PLACE.the} · ${all.length} vissen` : `🏆 ${rank}e / ${all.length}`;
     let rows = all.slice(0, 5).map((f, i) => `<li class="${f.me ? 'me' : ''}"><span>${i + 1}. ${esc(f.n)}</span><b>${fmtMass(f.m)}</b></li>`).join('');
     if (rank > 5) rows += `<li class="me"><span>${rank}. ${esc(me.n)}</span><b>${fmtMass(me.m)}</b></li>`;
     $('#topList').innerHTML = rows;
@@ -618,10 +667,10 @@ function hud(now, list, players = []) {
     const el = $('#live');
     if (el) {
       const others = [...net.players.values()].filter((p) => !p.d && p.cells.size && now - p.a < STALE_MS).length;
-      el.textContent = !connected ? 'Even verbinden met de bokaal…'
+      el.textContent = !connected ? `Even verbinden met ${PLACE.the}…`
         : net.solo ? '📴 Geen verbinding: je speelt solo tegen de CPU’s (zonder leaderboard).'
         : others === 0 ? '🫧 Alleen de CPU-vissen zwemmen nu rond. Zwem jij erin?'
-        : `🐠 Er ${others === 1 ? 'zwemt' : 'zwemmen'} nu ${others} ${others === 1 ? 'mens' : 'mensen'} in de bokaal`;
+        : `🐠 Er ${others === 1 ? 'zwemt' : 'zwemmen'} nu ${others} ${others === 1 ? 'mens' : 'mensen'} in ${PLACE.the}`;
     }
   }
 }
@@ -644,7 +693,7 @@ function hint(text, ms) {
 /* ---------- Schermen ---------- */
 const scr = $('#screen');
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-let pickColor = +(store.get('bokaal.color') ?? Math.floor(Math.random() * COLORS.length)) % COLORS.length;
+let pickColor = +(store.get(`${MODE}.color`) ?? Math.floor(Math.random() * COLORS.length)) % COLORS.length;
 
 function setScreen(s) {
   screen = s;
@@ -661,10 +710,10 @@ function swatches() {
 }
 
 function renderStart() {
-  const name = me.n || store.get('bokaal.name') || '';
+  const name = me.n || store.get(`${MODE}.name`) || '';
   scr.innerHTML = `<div class="card start">
-    <div class="logo" aria-hidden="true">🐟</div>
-    <h1>De Bokaal</h1>
+    <div class="logo" aria-hidden="true">${PLACE.logo}</div>
+    <h1>${PLACE.name}</h1>
     <p class="sub">Eet visvoer en kleinere visjes, ontwijk de grote vissen. Hoe lang overleef jij?</p>
     <form id="f" autocomplete="off">
       <input id="name" maxlength="16" placeholder="Jouw naam" value="${esc(name)}" autocapitalize="words" enterkeyhint="go" spellcheck="false">
@@ -680,7 +729,11 @@ function renderStart() {
       <li>🍤 Eet visvoer en vissen die duidelijk kleiner zijn dan jij. Grote vissen zwemmen trager.</li>
       <li>🚀 Turbo kost een beetje gewicht: dat valt achter je als visvoer.</li>
       <li>🪼 Zwem je vanaf ${HAZ_MIN} g tegen een kwal of zee-egel, dan ontplof je in kleine visjes: dan ben je even een makkelijke prooi. Kleine visjes kunnen er veilig bij schuilen.</li>
-      <li>💻 Laptops, schermen, muizen en toetsenborden drijven gewoon rond: duw ze opzij.</li>
+      ${VIS ? `<li>🌀 <b>Draaikolken</b> draaien je rond en trekken je naar binnen. Handig om te ontsnappen, of net niet.</li>
+      <li>🎁 <b>Verrassingsdoosjes:</b> eet ze op en ontdek wat erin zit. Peper (gratis turbo), spook (niemand kan je opeten),
+        magneet, een megapaddenstoel… of je wordt dronken of krimpt.</li>
+      <li>🦆 Badeendjes, strandballen, slippers en pizza drijven rond: duw ze opzij.</li>`
+      : '<li>💻 Laptops, schermen, muizen en toetsenborden drijven gewoon rond: duw ze opzij.</li>'}
       <li>⏱️ Op het leaderboard telt hoe lang je overleeft, en hoe zwaar je ooit werd.</li>
     </ul></details>
   </div>`;
@@ -703,7 +756,7 @@ function renderOver() {
   const o = lastOver || {};
   const title = o.reason === 'eaten' ? `Opgegeten door ${esc(o.by)}!`
     : o.reason === 'left' ? 'Je vis is weggezwommen'
-    : 'Je vis is uit de bokaal verdwenen';
+    : `Je vis is uit ${PLACE.the} verdwenen`;
   const sub = o.reason === 'left' ? 'Je was meer dan 10 seconden weg uit het spel.' : o.reason === 'gone' ? 'De verbinding viel even weg.' : '';
   const recs = [o.recT && '🏅 Nieuw persoonlijk record: langst overleefd!', o.recS && '🐋 Nieuw persoonlijk record: zwaarste vis!'].filter(Boolean);
   scr.innerHTML = `<div class="card over">
@@ -794,7 +847,7 @@ connect().then((ok) => {
   connected = true;
   me.id = net.uid;
   $('#hSolo').hidden = !net.solo;
-  const name = cleanName($('#name')?.value || store.get('bokaal.name') || '');
+  const name = cleanName($('#name')?.value || store.get(`${MODE}.name`) || '');
   if (name) watchBest(name);
   if (screen === 'start') {
     const go = $('#go');

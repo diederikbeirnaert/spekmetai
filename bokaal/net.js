@@ -15,10 +15,11 @@ import {
   onDisconnect, query, orderByChild,
 } from '../js/fb.js?v=w2';
 import { onChildChanged, onChildRemoved, limitToLast, runTransaction } from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-database.js';
+import { MODE, VIS } from './world.js?v=3';
 
-const B = 'bokaal';
+const B = MODE; // 'bokaal' of 'vis': elk spel zijn eigen data
 const r = (p) => ref(db, `${B}/${p}`);
-const warn = (e) => console.warn('bokaal:', e?.message || e);
+const warn = (e) => console.warn(`${B}:`, e?.message || e);
 
 export const net = {
   uid: 'solo', solo: true,
@@ -27,7 +28,7 @@ export const net = {
   drops: new Map(),    // id → { x, y, m, a }
   lb: { t: [], s: [] }, lbReady: false,
   best: { t: 0, s: 0 }, // jouw beste scores (voor je naam)
-  on: { self() {}, selfGone() {}, cpus() {}, food() {}, ce() {}, lb() {}, feed() {} },
+  on: { self() {}, selfGone() {}, cpus() {}, food() {}, pu() {}, ce() {}, lb() {}, feed() {} },
 };
 
 export const nameKey = (n) => String(n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -62,6 +63,11 @@ function listen() {
   const food = (s) => net.on.food(+s.key, s.val() | 0);
   onChildAdded(r('food'), food);
   onChildChanged(r('food'), food);
+  if (VIS) {
+    const box = (s) => net.on.pu(+s.key, s.val() | 0);
+    onChildAdded(r('pu'), box);
+    onChildChanged(r('pu'), box);
+  }
   onChildAdded(r('drop'), (s) => { const v = s.val(); if (v && typeof v.x === 'number') net.drops.set(s.key, v); });
   onChildRemoved(r('drop'), (s) => net.drops.delete(s.key));
   onChildAdded(r('ce'), (s) => net.on.ce(s.key, s.val()));
@@ -88,7 +94,7 @@ function upsertPlayer(uid, v) {
   }
   const wasDead = !!p.d;
   p.x = +v.x || 0; p.y = +v.y || 0;
-  p.n = String(v.n || 'Vis').slice(0, 16); p.c = v.c | 0; p.m = +v.m || 1; p.a = +v.a || 0; p.s = +v.s || 0; p.b = v.b | 0; p.d = v.d || null;
+  p.e = typeof v.e === 'string' ? v.e.slice(0, 4) : ''; p.n = String(v.n || 'Vis').slice(0, 16); p.c = v.c | 0; p.m = +v.m || 1; p.a = +v.a || 0; p.s = +v.s || 0; p.b = v.b | 0; p.d = v.d || null;
   updateCells(p, typeof v.k === 'string' ? parseCells(v.k) : [{ cid: 0, x: p.x, y: p.y, m: p.m }], now);
   if (fresh && !p.d && serverNow() - p.s < 6000) net.on.feed('join', p);
   if (!wasDead && p.d) net.on.feed('eaten', p);
@@ -144,13 +150,13 @@ export function flush() {
 }
 export function startSelf(v) { if (!net.solo) set(r(`p/${net.uid}`), v).catch(warn); }
 export const cellsStr = (cells) => cells.map((c) => `${c.cid},${Math.round(c.x)},${Math.round(c.y)},${c.m.toFixed(1)}`).join(';');
-export function sendSelf(x, y, m, b, cells) {
-  if (!net.solo) update(r(`p/${net.uid}`), { x: Math.round(x), y: Math.round(y), m: Math.round(m * 10) / 10, k: cellsStr(cells), b: b ? 1 : 0, a: serverNow() }).catch(warn);
+// e: actieve effecten in de vissenkom (bv. "g" = spookvis), zodat de anderen het zien
+export function sendSelf(x, y, m, b, cells, e = '') {
+  if (!net.solo) update(r(`p/${net.uid}`), { x: Math.round(x), y: Math.round(y), m: Math.round(m * 10) / 10, k: cellsStr(cells), b: b ? 1 : 0, e, a: serverNow() }).catch(warn);
 }
 // Je bent opgegeten: de anderen zien even door wie, daarna verdwijnt je vis.
 export function markDead(by) { if (!net.solo) update(r(`p/${net.uid}`), { d: String(by).slice(0, 40) }).catch(() => {}); }
 export function removeSelf() { if (!net.solo) remove(r(`p/${net.uid}`)).catch(() => {}); }
-// Apart (niet in de batch): bestaat de vis niet meer, dan faalt dit, en dan mag de rest niet mee falen.
 // Een stuk van een andere speler opgegeten. Apart (niet in de batch): bestaat de vis niet meer, dan faalt dit.
 export function hit(uid, cid, by) { if (!net.solo) push(r(`p/${uid}/h`), `${cid}|${String(by).slice(0, 40)}`).catch(() => {}); }
 export function clearHits(keys) {

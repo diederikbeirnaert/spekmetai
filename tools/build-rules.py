@@ -33,6 +33,38 @@ def walk(node):
     return node
 
 head = f"auth != null && {HEAD}"
+# De vissenspellen: de bokaal (spekmetai.tech/bokaal, kantoor) en de vissenkom (spekmetai.tech/vis, vrienden).
+# Open voor iedereen met een anonieme login, elk met zijn eigen data en leaderboard. Zie bokaal/net.js.
+def fishgame(name):
+  return {
+      ".read": True,
+      # Wie de CPU-vissen doorrekent. Overnemen mag als de vorige host 3 seconden stil is.
+      "host": {
+        ".write": "auth != null && (!data.exists() || data.child('u').val() === auth.uid || data.child('a').val() < now - 3000)",
+        ".validate": "newData.child('u').val() === auth.uid && newData.child('a').isNumber()"},
+      # Je eigen vis. Anderen mogen hem alleen opruimen als hij 10 seconden stil ligt, "d" (opgegeten door) zetten en in h/ melden welk stuk ze opaten.
+      "p": {"$uid": {
+        ".write": "auth != null && (auth.uid === $uid || (!newData.exists() && data.child('a').val() < now - 10000))",
+        ".validate": "newData.hasChildren(['n', 'x', 'y', 'm', 'a', 's']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('m').isNumber() && newData.child('m').val() > 0 && newData.child('m').val() < 100000 && newData.child('a').isNumber() && newData.child('s').isNumber()",
+        "d": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 40"},
+        # de stukken van je vis ("id,x,y,m;…"), en meldingen van anderen: "dit stuk van jou heb ik opgegeten"
+        "k": {".validate": "newData.isString() && newData.val().length <= 1200"},
+        "h": {"$hit": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 60"}}}},
+      "cpu": {
+        ".write": "auth != null && root.child('" + name + "').child('host').child('u').val() === auth.uid",
+        ".validate": "newData.isString() && newData.val().length < 20000"},
+      "ce": {"$id": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 40 && $id.length <= 12"}},
+      "food": {"$i": {".write": "auth != null", ".validate": "newData.isNumber() && $i.matches(/^[0-9]{1,3}$/)"}},
+      # power-ups (alleen in de vissenkom): generatie per plek, net als het visvoer
+      "pu": {"$i": {".write": "auth != null", ".validate": "newData.isNumber() && $i.matches(/^[0-9]{1,2}$/)"}},
+      "drop": {"$id": {".write": "auth != null",
+        ".validate": "newData.hasChildren(['x', 'y', 'm', 'a']) && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('m').isNumber() && newData.child('m').val() > 0 && newData.child('m').val() <= 2000"}},
+      # Eeuwig leaderboard: per naam alleen beter worden, nooit verwijderen (behalve door de hoofdadmin).
+      "lb": {"$list": {".indexOn": ["v"], "$key": {
+        ".write": "auth != null && ($list === 't' || $list === 's') && newData.exists() && (!data.exists() || newData.child('v').val() > data.child('v').val())",
+        ".validate": "$key.length <= 40 && newData.hasChildren(['n', 'v']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('v').isNumber() && newData.child('v').val() > 0 && newData.child('v').val() < 10000000"}}},
+    }
+
 rules = {
   "rules": {
     # De hoofdadmin mag alles lezen en schrijven (o.a. om het eerste weekend over te zetten naar weekends/…).
@@ -55,36 +87,11 @@ rules = {
           + " || (!newData.exists() && (root.child('weekends').child(data.child('w').val()).child('owners').child(auth.uid).val() === true || root.child('weekends').child(data.child('w').val()).child('moderators').child(auth.uid).val() === true)))"
           + " && (!data.exists() || !newData.exists() || data.child('w').val() === newData.child('w').val())",
         ".validate": "newData.hasChildren(['w', 'kind']) && newData.child('w').isString() && (newData.child('kind').val() === 'quiz' || newData.child('kind').val() === 'hitster')"}},
-    # De bokaal (spekmetai.tech/bokaal): open vissenspel voor iedereen, met een anonieme login. Zie bokaal/net.js.
-    "bokaal": {
-      ".read": True,
-      # Wie de CPU-vissen doorrekent. Overnemen mag als de vorige host 3 seconden stil is.
-      "host": {
-        ".write": "auth != null && (!data.exists() || data.child('u').val() === auth.uid || data.child('a').val() < now - 3000)",
-        ".validate": "newData.child('u').val() === auth.uid && newData.child('a').isNumber()"},
-      # Je eigen vis. Anderen mogen hem alleen opruimen als hij 10 seconden stil ligt, "d" (opgegeten door) zetten en in h/ melden welk stuk ze opaten.
-      "p": {"$uid": {
-        ".write": "auth != null && (auth.uid === $uid || (!newData.exists() && data.child('a').val() < now - 10000))",
-        ".validate": "newData.hasChildren(['n', 'x', 'y', 'm', 'a', 's']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('m').isNumber() && newData.child('m').val() > 0 && newData.child('m').val() < 100000 && newData.child('a').isNumber() && newData.child('s').isNumber()",
-        "d": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 40"},
-        # de stukken van je vis ("id,x,y,m;…"), en meldingen van anderen: "dit stuk van jou heb ik opgegeten"
-        "k": {".validate": "newData.isString() && newData.val().length <= 1200"},
-        "h": {"$hit": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 60"}}}},
-      "cpu": {
-        ".write": "auth != null && root.child('bokaal').child('host').child('u').val() === auth.uid",
-        ".validate": "newData.isString() && newData.val().length < 20000"},
-      "ce": {"$id": {".write": "auth != null", ".validate": "newData.isString() && newData.val().length <= 40 && $id.length <= 12"}},
-      "food": {"$i": {".write": "auth != null", ".validate": "newData.isNumber() && $i.matches(/^[0-9]{1,3}$/)"}},
-      "drop": {"$id": {".write": "auth != null",
-        ".validate": "newData.hasChildren(['x', 'y', 'm', 'a']) && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('m').isNumber() && newData.child('m').val() > 0 && newData.child('m').val() <= 2000"}},
-      # Eeuwig leaderboard: per naam alleen beter worden, nooit verwijderen (behalve door de hoofdadmin).
-      "lb": {"$list": {".indexOn": ["v"], "$key": {
-        ".write": "auth != null && ($list === 't' || $list === 's') && newData.exists() && (!data.exists() || newData.child('v').val() > data.child('v').val())",
-        ".validate": "$key.length <= 40 && newData.hasChildren(['n', 'v']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('v').isNumber() && newData.child('v').val() > 0 && newData.child('v').val() < 10000000"}}},
-    },
+    "bokaal": fishgame("bokaal"),
+    "vis": fishgame("vis"),
     "weekends": {".read": head, ".write": head, "$w": walk(weekend)},
   }
 }
 (root / 'database.rules.json').write_text(json.dumps(rules, indent=2, ensure_ascii=False) + '\n')
-left = [m for m in re.findall(r"root\.child\('([^']+)'\)", json.dumps(rules)) if m not in ('admins', 'weekends', 'bokaal')]
+left = [m for m in re.findall(r"root\.child\('([^']+)'\)", json.dumps(rules)) if m not in ('admins', 'weekends', 'bokaal', 'vis')]
 print('regels geschreven', 'ONBEKEND:' if left else '', left)

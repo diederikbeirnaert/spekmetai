@@ -1,6 +1,14 @@
 // De bokaal: gedeelde constanten, de deterministische wereld (visvoer, gevaren, drijvend kantoorgerief, decor)
 // en de spelstatus. Alles wat elke gsm zelf kan uitrekenen, wordt niet over het netwerk gestuurd.
 
+// Twee spellen met dezelfde code: de bokaal (/bokaal, kantoor) en de vissenkom (/vis, met de vrienden).
+// De pagina kiest via <html data-mode="…">; elk spel heeft zijn eigen data en leaderboard.
+export const MODE = document.documentElement.dataset.mode === 'vis' ? 'vis' : 'bokaal';
+export const VIS = MODE === 'vis';
+export const PLACE = VIS
+  ? { name: 'De Vissenkom', the: 'de vissenkom', logo: '🐠' }
+  : { name: 'De Bokaal', the: 'de bokaal', logo: '🐟' };
+
 export const R = 1500;          // straal van de bokaal
 export const FOOD_N = 450;      // aantal korrels visvoer
 export const FOOD_M = 1;        // gewicht van één korrel
@@ -111,14 +119,24 @@ const FLOAT_KINDS = [
   { kind: 'mouse', r: 16, w: 24, h: 34 },
 ];
 const FLOAT_LIST = ['laptop', 'monitor', 'keyboard', 'mouse', 'laptop', 'mouse', 'keyboard', 'monitor', 'mouse', 'laptop', 'keyboard', 'mouse', 'monitor', 'laptop'];
-export const FLOATERS = FLOAT_LIST.map((k, i) => {
-  const spec = FLOAT_KINDS.find((f) => f.kind === k);
+// In de vissenkom: strandspullen en feestgerief. De strandbal is licht en kaatst ver weg.
+const VIS_KINDS = [
+  { kind: 'duck', r: 30, w: 64, h: 56 },
+  { kind: 'ball', r: 38, w: 76, h: 76, light: 0.35 },
+  { kind: 'flipflop', r: 26, w: 34, h: 72 },
+  { kind: 'can', r: 18, w: 26, h: 44 },
+  { kind: 'ring', r: 44, w: 88, h: 88 },
+  { kind: 'pizza', r: 30, w: 62, h: 62 },
+];
+const VIS_LIST = ['duck', 'ball', 'flipflop', 'can', 'ring', 'pizza', 'duck', 'can', 'ball', 'duck', 'flipflop', 'pizza', 'can', 'duck'];
+export const FLOATERS = (VIS ? VIS_LIST : FLOAT_LIST).map((k, i) => {
+  const spec = (VIS ? VIS_KINDS : FLOAT_KINDS).find((f) => f.kind === k);
   const p = diskPoint(0.04 + hash(700 + i, 1) * 0.8, (i + hash(700 + i, 2) * 0.8) / FLOAT_LIST.length, R - 260);
   return {
     ...spec, cx: p.x, cy: p.y,
     ax: 140 + hash(700 + i, 3) * 260, ay: 140 + hash(700 + i, 4) * 260,
     sp: 0.025 + hash(700 + i, 5) * 0.04, ph: hash(700 + i, 6) * 6.28,
-    wob: 0.15 + hash(700 + i, 7) * 0.2, rot0: (hash(700 + i, 8) - 0.5) * 0.8, // grotendeels rechtop: het logo blijft leesbaar
+    wob: 0.15 + hash(700 + i, 7) * 0.2, rot0: (hash(700 + i, 8) - 0.5) * (VIS ? 6 : 0.8), // kantoorgerief blijft rechtop: het logo blijft leesbaar
     col: hash(700 + i, 9),
     x: p.x, y: p.y, ox: 0, oy: 0, vx: 0, vy: 0, rot: 0, ra: 0, va: 0,
   };
@@ -136,7 +154,7 @@ export function updateFloaters(t, dt, fishes) {
       const overlap = ro + f.r - d;
       if (overlap <= 0) continue;
       // Hoe groter de vis, hoe harder de duw; zware toetsenborden schuiven minder dan muisjes.
-      const mass = Math.max(1.6, f.r * f.r / 400);
+      const mass = Math.max(1.6, f.r * f.r / 400) * (f.light || 1);
       const push = Math.min(260, overlap * 6 + Math.hypot(o.vx || 0, o.vy || 0) * 0.5) * (1 + ro / 80) / mass;
       f.vx += (dx / d) * push * dt * 4;
       f.vy += (dy / d) * push * dt * 4;
@@ -146,6 +164,8 @@ export function updateFloaters(t, dt, fishes) {
       // een beetje uit elkaar schuiven zodat het niet door de vis heen glijdt
       f.ox += (dx / d) * overlap * 0.25; f.oy += (dy / d) * overlap * 0.25;
     }
+    // draaikolken nemen het drijfgoed mee
+    if (VIS) { const w = whirlAt(f.x, f.y); if (w) { f.vx += w.x * dt * 2.5; f.vy += w.y * dt * 2.5; f.va += w.spin * dt * 0.8; } }
     f.vx *= drag; f.vy *= drag;
     f.va *= Math.exp(-dt * 0.9);
     f.ox += f.vx * dt - f.ox * spring; f.oy += f.vy * dt - f.oy * spring;
@@ -163,6 +183,52 @@ export function updateFloaters(t, dt, fishes) {
     f.rot = f.rot0 + Math.sin(s * 0.4 + f.ph) * f.wob + f.ra;
   }
 }
+
+/* ---------- Vissenkom: draaikolken ----------
+   Ze drijven traag rond op een vaste baan. Wie erin komt, wordt rondgedraaid en een beetje naar binnen getrokken. */
+export const WHIRLS = VIS ? Array.from({ length: 2 }, (_, i) => {
+  const p = diskPoint(0.1 + hash(500 + i, 1) * 0.35, (i + hash(500 + i, 2)) / 2, R - 500);
+  return { cx: p.x, cy: p.y, ax: 260 + hash(500 + i, 3) * 200, ay: 260 + hash(500 + i, 4) * 200, sp: 0.03 + hash(500 + i, 5) * 0.03, ph: hash(500 + i, 6) * 6.28, r: 250, dir: i ? -1 : 1, x: p.x, y: p.y };
+}) : [];
+export function updateWhirls(t) {
+  const s = t / 1000;
+  for (const w of WHIRLS) { w.x = w.cx + w.ax * Math.sin(s * w.sp + w.ph); w.y = w.cy + w.ay * Math.sin(s * w.sp * 1.4 + w.ph * 3); }
+}
+// Extra snelheid (px/s) op dit punt, of null buiten een draaikolk.
+export function whirlAt(x, y) {
+  for (const w of WHIRLS) {
+    const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy);
+    if (d >= w.r || d < 1) continue;
+    const k = 1 - d / w.r, tang = 300 * k * Math.min(1, d / 40), pull = 90 * k;
+    return { x: (-dy / d) * tang * w.dir - (dx / d) * pull, y: (dx / d) * tang * w.dir - (dy / d) * pull, spin: w.dir * k * 3 };
+  }
+  return null;
+}
+
+/* ---------- Vissenkom: verrassingsdoosjes (power-ups) ----------
+   Net als het visvoer volgt de plek uit (doosje, generatie). Wat erin zit, weet je pas als je het opeet. */
+export const PU_N = VIS ? 6 : 0;
+export const PU_R = 22;
+export const PU = {
+  peper: { icon: '🌶️', ms: 6000, text: 'Pepervis! Gratis turbo' },
+  spook: { icon: '👻', ms: 7000, text: 'Spookvis! Niemand kan je opeten (jij hen ook niet)' },
+  magneet: { icon: '🧲', ms: 9000, text: 'Magneet! Visvoer vliegt naar je toe' },
+  dronken: { icon: '🥴', ms: 7000, text: 'Oei, dronken vis! Je zwemt alle kanten op' },
+  mega: { icon: '🍄', ms: 0, text: 'Megapaddenstoel!' },
+  mini: { icon: '🐜', ms: 0, text: 'Krimpdoos! Je verliest een stuk' },
+};
+const PU_BAG = ['peper', 'peper', 'spook', 'magneet', 'magneet', 'dronken', 'dronken', 'mega', 'mega', 'mini'];
+export const pu = { gen: new Int32Array(PU_N), x: new Float32Array(PU_N), y: new Float32Array(PU_N) };
+export function setPu(i, g) {
+  pu.gen[i] = g;
+  const p = diskPoint(0.05 + hash(i, g, 31) * 0.95, hash(i, g, 32), R - 140);
+  pu.x[i] = p.x; pu.y[i] = p.y;
+}
+export const puKind = (i) => PU_BAG[(hash(i, pu.gen[i], 33) * PU_BAG.length) | 0];
+for (let i = 0; i < PU_N; i++) setPu(i, 0);
+// effectcode over het netwerk: één letter per actief effect
+export const FX_CODE = { peper: 'p', spook: 'g', magneet: 'm', dronken: 'd' };
+export const FX_ICON = { p: '🌶️', g: '👻', m: '🧲', d: '🥴' };
 
 /* ---------- Decor ---------- */
 export const PLANTS = Array.from({ length: 30 }, (_, i) => {
